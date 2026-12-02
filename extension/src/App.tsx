@@ -11,6 +11,7 @@ import { detectTactics } from "./services/tactical-analysis";
 import { buildVariationLines } from "./services/variation-explorer";
 import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel, type OpponentGame, type OpponentReport, type ResponsePrediction, type ResponseBacktest } from "./services/opponent-intelligence";
 import { buildTrainingPlan, type TrainingPerspective, type TrainingReviewRecord, type TrainingReviewMove, type TrainingExercise } from "./services/training-intelligence";
+import { buildOpeningInsights } from "./services/opening-intelligence";
 import { EMPTY_COACH_PROGRESS, explainReviewedDecision, puzzleDifficulty, recordPuzzleAttempt, selectAdaptiveExercise, type CoachProgress } from "./services/chess-coach";
 import "./styles.css";
 
@@ -68,6 +69,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [responseBacktest, setResponseBacktest] = useState<ResponseBacktest | null>(null);
   const [opponentSkipped, setOpponentSkipped] = useState(0);
   const [selectedOpponent, setSelectedOpponent] = useState("");
+  const [revealedOpeningDrills, setRevealedOpeningDrills] = useState<string[]>([]);
   const reviewRequestRef = useRef(0);
   const engineRef = useRef<StockfishEngine | null>(null);
   const analysisFenRef = useRef(game.fen());
@@ -154,6 +156,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     return detectTactics(game.fen(), lastMove?.before);
   }, [game, revision]);
   const trainingPlan = useMemo(() => buildTrainingPlan(trainingReviews, trainingPerspective), [trainingReviews, trainingPerspective]);
+  const openingInsights = useMemo(() => buildOpeningInsights(opponentGames, selectedOpponent), [opponentGames, selectedOpponent]);
   const movePairs = useMemo(() => {
     const pairs: string[][] = [];
     for (let i = 0; i < history.length; i += 2) pairs.push([history[i], history[i + 1] ?? ""]);
@@ -535,6 +538,31 @@ export default function App({ compact = false }: { compact?: boolean }) {
                   <p className="muted">White: {report.whiteGames} games · Black: {report.blackGames} games · Decisive-game win rate: {report.winRate === null ? "N/A" : report.winRate + "%"}</p>
                   <div className="opponent-subtitle">OPENING REPERTOIRE</div>
                   {report.openings.length ? <div className="opponent-tendencies">{report.openings.map((opening) => <div className="opponent-tendency" key={opening.eco + "-" + opening.name}><span>{opening.eco ?? "—"} · {opening.name}</span><b>{opening.games} · {opening.percentage}%</b></div>)}</div> : <p className="muted">No opening labels found in this corpus.</p>}
+                  <div className="opponent-subtitle">MOVE-ORDER REPERTOIRE · FIRST FOUR MOVES</div>
+                  <p className="muted">Exact move sequences grouped from the supplied PGNs. These are observed lines, not an independently classified opening book.</p>
+                  {openingInsights.lines.length ? <div className="opening-line-list">{openingInsights.lines.map((line) => <div className="opening-line-card" key={line.id}>
+                    <div className="opening-line-head"><b>{line.label}</b><span>{line.color === "w" ? "AS WHITE" : "AS BLACK"} · {line.games} game(s)</span></div>
+                    <p>{line.moves.join(" ")}</p>
+                    <div className="opening-line-stats"><span>{line.frequencyPct}% of this color's games</span><span>{line.wins}W · {line.draws}D · {line.losses}L</span><span>{line.scoreRate}% score</span></div>
+                    <button className="text-button" disabled={Boolean(activePuzzle)} onClick={() => {
+                      try {
+                        const next = new Chess();
+                        for (const san of line.moves) next.move(san);
+                        refresh(next);
+                        setMode("study");
+                        setNotice("Recorded opening line loaded on the study board");
+                      } catch { setNotice("This PGN line cannot be replayed from the standard starting position"); }
+                    }}>Load line on board</button>
+                  </div>)}</div> : <p className="muted">No opening move sequences were found for this player.</p>}
+                  <div className="opponent-subtitle">OPENING RECALL DRILLS · MOVE FIVE</div>
+                  <p className="muted">Repeated four-move prefixes with the player's recorded fifth move. Reveal the continuation to test opening recall.</p>
+                  {openingInsights.drills.length ? <div className="opening-drill-list">{openingInsights.drills.map((drill) => <div className="opening-drill-card" key={drill.id}>
+                    <div className="opening-line-head"><b>{drill.color === "w" ? "WHITE TO MOVE" : "BLACK TO MOVE"}</b><span>{drill.games} matching games</span></div>
+                    <p>{drill.prefix.join(" ")}</p>
+                    <button className="small-action" onClick={() => setRevealedOpeningDrills((current) => current.includes(drill.id) ? current.filter((id) => id !== drill.id) : [...current, drill.id])}>{revealedOpeningDrills.includes(drill.id) ? "Hide continuation" : "Reveal recorded fifth move"}</button>
+                    {revealedOpeningDrills.includes(drill.id) && <div className="opening-drill-answer">{drill.candidates.map((candidate) => <span key={candidate.san}><b>{candidate.san}</b> · {candidate.games} game(s) · {candidate.percentage}% observed</span>)}</div>}
+                  </div>)}</div> : <p className="muted">No repeated fifth-move positions yet. At least two supplied games must share the same first four moves.</p>}
+                  <p className="confidence-note">{openingInsights.note}</p>
                   <div className="opponent-subtitle">FIRST-MOVE TENDENCIES</div>
                   <div className="opponent-color-grid">
                     <div><small>AS WHITE</small>{report.firstMoves.white.length ? report.firstMoves.white.map((item) => <span key={item.move}>{item.move} <b>{item.percentage}%</b></span>) : <em>No data</em>}</div>
