@@ -1,6 +1,6 @@
 import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
 
-export type TacticalMotif = "fork-candidate" | "pin" | "skewer-candidate" | "discovered-attack" | "loose-piece";
+export type TacticalMotif = "fork-candidate" | "pin" | "skewer-candidate" | "discovered-attack" | "loose-piece" | "double-check" | "overloaded-defender" | "removal-of-defender-candidate" | "clearance-candidate";
 export interface TacticalFinding {
   id: string;
   motif: TacticalMotif;
@@ -94,6 +94,78 @@ export function detectTactics(fen: string, previousFen?: string): TacticalFindin
     }
   }
 
+
+  // Double check: two distinct enemy pieces currently attack the side-to-move king.
+  const checkedColor = game.turn();
+  const checkedKing = board.find((piece) => piece.color === checkedColor && piece.type === "k");
+  if (checkedKing) {
+    const checkingPieces = game.attackers(checkedKing.square, checkedColor === "w" ? "b" : "w");
+    if (checkingPieces.length >= 2) {
+      add({
+        id: `double-check:${checkedKing.square}`,
+        motif: "double-check",
+        attacker: checkingPieces[0],
+        targets: [checkedKing.square, ...checkingPieces.slice(1)],
+        color: checkedColor === "w" ? "b" : "w",
+        explanation: `The king on ${checkedKing.square} is attacked by ${checkingPieces.length} separate pieces; verify the forced king response.`,
+        confidence: "attack-map"
+      });
+    }
+  }
+
+  // Overloaded defender: one friendly piece is the sole defender of multiple
+  // valuable pieces which are themselves under attack.
+  for (const color of ["w", "b"] as const) {
+    const attackedValuables = board.filter((piece) =>
+      piece.color === color && value[piece.type] >= 3 && piece.type !== "k" &&
+      game.attackers(piece.square, color === "w" ? "b" : "w").length > 0
+    );
+    const soleDefenderCounts = new Map<Square, Square[]>();
+    for (const target of attackedValuables) {
+      const defenders = game.attackers(target.square, color);
+      if (defenders.length !== 1) continue;
+      const defender = defenders[0];
+      const list = soleDefenderCounts.get(defender) ?? [];
+      list.push(target.square);
+      soleDefenderCounts.set(defender, list);
+    }
+    for (const [defenderSquare, targets] of soleDefenderCounts) {
+      if (targets.length >= 2) {
+        add({
+          id: `overloaded:${defenderSquare}`,
+          motif: "overloaded-defender",
+          attacker: defenderSquare,
+          targets,
+          color,
+          explanation: `The piece on ${defenderSquare} is the sole defender of multiple attacked valuable pieces; its defensive duties may conflict.`,
+          confidence: "attack-map"
+        });
+      }
+    }
+  }
+
+  // Removal-of-defender candidates: the only defender of an attacked valuable
+  // piece is itself attacked by the opponent.
+  for (const target of board.filter((piece) => piece.type !== "k" && value[piece.type] >= 3)) {
+    const enemy = target.color === "w" ? "b" : "w";
+    if (!game.attackers(target.square, enemy).length) continue;
+    const defenders = game.attackers(target.square, target.color);
+    if (defenders.length !== 1) continue;
+    const defenderSquare = defenders[0];
+    const defender = game.get(defenderSquare);
+    if (!defender || !game.attackers(defenderSquare, enemy).length) continue;
+    if (value[defender.type] > value[target.type]) continue;
+    add({
+      id: `remove-defender:${defenderSquare}:${target.square}`,
+      motif: "removal-of-defender-candidate",
+      attacker: defenderSquare,
+      targets: [defenderSquare, target.square],
+      color: enemy,
+      explanation: `The sole defender on ${defenderSquare} is attacked while protecting the attacked ${target.type.toUpperCase()} on ${target.square}; check whether removing or diverting it wins material.`,
+      confidence: "attack-map"
+    });
+  }
+
   // Discovered attack: an existing friendly slider newly attacks a valuable target after the last move.
   if (previousFen) {
     const previous = new Chess(previousFen);
@@ -105,6 +177,26 @@ export function detectTactics(fen: string, previousFen?: string): TacticalFindin
         const attacker = game.get(attackerSquare);
         if (oldAttackers.has(attackerSquare) || !attacker || attacker.color !== movedSide || !["b", "r", "q"].includes(attacker.type)) continue;
         add({ id: `discovered:${attackerSquare}:${target.square}`, motif: "discovered-attack", attacker: attackerSquare, targets: [target.square], color: movedSide, explanation: `A ${attacker.type.toUpperCase()} now attacks ${target.type.toUpperCase()} on ${target.square}; this attack was not present before the last move.`, confidence: "attack-map" });
+        const fromSquares = previous.board().flatMap((row, rankIndex) => row.flatMap((piece, fileIndex) => {
+          if (!piece || piece.color !== movedSide) return [];
+          const square = squareAt(fileIndex, 8 - rankIndex);
+          return game.get(square) ? [] : [square];
+        }));
+        const f0 = files.indexOf(attackerSquare[0]), r0 = Number(attackerSquare[1]);
+        const f1 = files.indexOf(target.square[0]), r1 = Number(target.square[1]);
+        const df = Math.sign(f1 - f0), dr = Math.sign(r1 - r0);
+        const aligned = f0 === f1 || r0 === r1 || Math.abs(f1 - f0) === Math.abs(r1 - r0);
+        if (aligned && (df !== 0 || dr !== 0)) {
+          let f = f0 + df, r = r0 + dr;
+          while (inside(f, r) && (f !== f1 || r !== r1)) {
+            const square = squareAt(f, r);
+            if (fromSquares.includes(square)) {
+              add({ id: `clearance:${attackerSquare}:${target.square}:${square}`, motif: "clearance-candidate", attacker: attackerSquare, targets: [square, target.square], color: movedSide, explanation: `The last move vacated ${square}, opening this slider's line toward the ${target.type.toUpperCase()} on ${target.square}.`, confidence: "geometric" });
+              break;
+            }
+            f += df; r += dr;
+          }
+        }
       }
     }
   }
