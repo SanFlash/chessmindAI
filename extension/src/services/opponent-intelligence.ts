@@ -49,3 +49,52 @@ export function buildOpponentReports(games:OpponentGame[]):OpponentReport[]{
   return {player,games:played.length,whiteGames,blackGames,wins,draws,losses,decisiveGames:wins+losses,winRate:wins+losses?Math.round(wins/(wins+losses)*100):null,scoreRate:known?Math.round((wins+draws/2)/known*100):0,averagePlies:played.length?Math.round(totalPlies/played.length):0,openings,firstMoves:{white:tendencies(fw),black:tendencies(fb)},confidence,confidenceLabel:confidence==="insufficient"?"Insufficient sample":confidence==="low"?"Low confidence":confidence==="moderate"?"Preliminary pattern":"Stronger descriptive sample",dateRange:{from:dates[0]??null,to:dates[dates.length-1]??null}};
  }).sort((a,b)=>b.games-a.games||a.player.localeCompare(b.player));
 }
+export interface ResponseBacktest {
+  player:string; totalPlayerMoves:number; evaluatedMoves:number; coveragePct:number; candidatePositions:number;
+  top1AccuracyPct:number; top3AccuracyPct:number; meanLogLoss:number; meanBrierScore:number; note:string;
+}
+/**
+ * Leave-one-game-out validation. Every observation in a test game is scored only
+ * against matching observations from other games, preventing same-game leakage.
+ * Laplace smoothing spans all legal moves in the exact position.
+ */
+export function evaluateObservedResponseModel(games:OpponentGame[],player:string):ResponseBacktest {
+ const who=player.trim().toLocaleLowerCase();
+ let totalPlayerMoves=0,evaluatedMoves=0,top1=0,top3=0,logLoss=0,brier=0;
+ const positions=new Set<string>();
+ for(let heldOut=0;heldOut<games.length;heldOut++){
+  const testGame=games[heldOut];
+  const testMoves=testGame.observations.filter(o=>o.player.toLocaleLowerCase()===who);
+  totalPlayerMoves+=testMoves.length;
+  for(const actual of testMoves){
+   const training=games.flatMap((g,index)=>index===heldOut?[]:g.observations.filter(o=>o.player.toLocaleLowerCase()===who&&o.positionKey===actual.positionKey));
+   if(!training.length)continue;
+   let legalUci:string[];
+   try{
+    const position=new Chess(actual.positionKey+" 0 1");
+    legalUci=position.moves({verbose:true}).map(m=>m.from+m.to+(m.promotion??""));
+   }catch{continue;}
+   if(!legalUci.includes(actual.uci)||!legalUci.length)continue;
+   const counts=new Map<string,number>();
+   for(const move of training)if(legalUci.includes(move.uci))counts.set(move.uci,(counts.get(move.uci)??0)+1);
+   const denominator=training.length+legalUci.length;
+   const ranked=legalUci.map(uci=>({uci,count:counts.get(uci)??0,probability:((counts.get(uci)??0)+1)/denominator}))
+     .sort((a,b)=>b.count-a.count||a.uci.localeCompare(b.uci));
+   const probability=ranked.find(x=>x.uci===actual.uci)!.probability;
+   const rank=ranked.findIndex(x=>x.uci===actual.uci);
+   if(rank===0)top1++;
+   if(rank<3)top3++;
+   logLoss-=Math.log(Math.max(probability,1e-15));
+   for(const candidate of ranked){const target=candidate.uci===actual.uci?1:0;brier+=(candidate.probability-target)**2;}
+   evaluatedMoves++;positions.add(actual.positionKey);
+  }
+ }
+ const pct=(value:number)=>evaluatedMoves?Math.round(value/evaluatedMoves*1000)/10:0;
+ return {
+  player,totalPlayerMoves,evaluatedMoves,coveragePct:totalPlayerMoves?Math.round(evaluatedMoves/totalPlayerMoves*1000)/10:0,
+  candidatePositions:positions.size,top1AccuracyPct:pct(top1),top3AccuracyPct:pct(top3),
+  meanLogLoss:evaluatedMoves?Math.round(logLoss/evaluatedMoves*10000)/10000:0,
+  meanBrierScore:evaluatedMoves?Math.round(brier/evaluatedMoves*10000)/10000:0,
+  note:evaluatedMoves<20?"Small validation sample: treat all metrics as preliminary.":"Leave-one-game-out validation; each test game is excluded from its own training data. Metrics describe this corpus, not future-game guarantees."
+ };
+}
