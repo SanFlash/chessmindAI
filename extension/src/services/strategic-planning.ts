@@ -49,8 +49,9 @@ function sidePlan(game: Chess, color: Color): StrategicPlanningSide {
   const board = game.board().flat().filter((piece): piece is NonNullable<typeof piece> => piece !== null);
   const pawns = board.filter(piece => piece.color === color && piece.type === "p");
   const enemyPawns = board.filter(piece => piece.color === enemy && piece.type === "p");
-  const legal = game.moves({ verbose: true });
-  const ownMoves = legal.filter(move => game.get(move.from)?.color === color);
+  const position = game.turn() === color ? game : new Chess(game.fen().split(" ").map((field, index) => index === 1 ? color : field).join(" "));
+  const legal = position.moves({ verbose: true });
+  const ownMoves = legal.filter(move => position.get(move.from)?.color === color);
   const pawnBreaks = ownMoves.filter(move => move.piece === "p" && (
     Boolean(move.captured) ||
     enemyPawns.some(pawn => Math.abs(pawn.square.charCodeAt(0) - move.to.charCodeAt(0)) <= 1 &&
