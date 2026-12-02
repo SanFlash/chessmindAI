@@ -24,7 +24,7 @@ describe("Phase 26 strategic adaptive training", () => {
   it("does not create exercises from one candidate, mate-only rows or illegal stored moves", () => {
     expect(buildStrategicExercises([records[0]])).toHaveLength(0);
     expect(buildStrategicExercises(records.map(item => ({ ...item, moverDeltaCp: null })))).toHaveLength(0);
-    expect(buildStrategicExercises(records.map((item, index) => index === 2 ? { ...item, moveUci: "a1a8", moveSan: "Ra8" } : item))).toHaveLength(0);
+    expect(buildStrategicExercises(records.map(item => ({ ...item, moveUci: "a1a8", moveSan: "Ra8" })))).toHaveLength(0);
   });
 
   it("tracks correct answers, retries and streak resets", () => {
