@@ -21,7 +21,7 @@ describe("Phase 22 positional details", () => {
   });
 
   it("reports defended pieces and king-side pawn-file exposure", () => {
-    const report = analyzePositionalDetails("4k3/8/8/8/8/8/8/R2K3R w - - 0 1");
+    const report = analyzePositionalDetails("4k3/8/8/8/8/8/R7/R2K3R w - - 0 1");
     expect(report.white.defendedPieces.length).toBeGreaterThan(0);
     expect(report.white.exposedKingFiles).toContain("c");
     expect(report.white.exposedKingFiles).toContain("e");
