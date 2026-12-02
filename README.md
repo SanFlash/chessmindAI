@@ -40,7 +40,7 @@ Supported workflows are analysis, study, training and post-game review. The exte
 | Board and rules | Legal moves, castling, en passant, queen promotion, FEN and PGN | Initial implementation |
 | Engine | Stockfish.js 19 lite single-threaded WASM, UCI worker and depth/MultiPV controls | Initial integration |
 | Position analysis | Candidate moves, evaluation and tactical motif candidates | Phase 4 implemented |
-| Variation explorer | Legal branches and counter-analysis | Planned |
+| Variation explorer | Legal SAN branches, engine-ranked lines and first-move study branching | Phase 5 implemented |
 | Opponent intelligence | Observable tendencies with evidence and confidence | Planned |
 | Move prediction | Calibrated estimates with explicit uncertainty | Planned |
 | Opening/endgame | Opening classification and tablebase integration where available | Planned |
@@ -178,10 +178,11 @@ chessmindAI/
 1. **Foundation — completed:** MV3 setup, board/rules layer, local position state and extension packaging.
 2. **Engine integration — completed:** local Stockfish WASM worker, UCI lifecycle, MultiPV and White-perspective evaluation.
 3. **Full-game review — implemented:** position-by-position engine analysis, approximate move grades, progress and verified board-event tags.
-4. **Tactical intelligence — next:** validated fork/pin/skewer/discovered-attack detection, hanging-piece analysis and legal variation navigation.
-5. **Opponent intelligence — planned:** game-data ingestion, observable feature extraction, sample-size handling and profile evidence.
-6. **Prediction and counterplay — planned:** calibrated probability models, candidate response ranking and legal response trees.
-7. **Release hardening — planned:** accessibility, performance, end-to-end testing, fair-play checks, privacy/security review and packaging.
+4. **Tactical intelligence — implemented:** board-pattern candidates for forks, pins, skewers, discovered attacks and loose pieces.
+5. **Variation explorer — implemented:** legality-checked SAN principal variations and first-move study branching.
+6. **Opponent intelligence — planned:** game-data ingestion, observable feature extraction, sample-size handling and profile evidence.
+7. **Prediction and counterplay — planned:** calibrated probability models, candidate response ranking and legal response trees.
+8. **Release hardening — planned:** accessibility, performance, end-to-end testing, fair-play checks, privacy/security review and packaging.
 
 ## Local setup
 
