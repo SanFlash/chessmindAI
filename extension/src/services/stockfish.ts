@@ -6,7 +6,7 @@ export class StockfishEngine {
   private worker: Worker | null = null;
   private initialized = false;
   private initPromise: Promise<void> | null = null;
-  private waiters = new Map<string, { resolve: () => void; reject: (error: Error) => void; timer: number }>();
+  private waiters = new Map<string, { resolve: () => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private activeResolve: ((bestMove: string) => void) | null = null;
   private activeReject: ((error: Error) => void) | null = null;
   private activeTimer: number | null = null;
@@ -22,7 +22,7 @@ export class StockfishEngine {
 
   private waitFor(token: string, timeoutMs = 15000): Promise<void> {
     return new Promise((resolve, reject) => {
-      const timer = window.setTimeout(() => {
+      const timer = globalThis.setTimeout(() => {
         this.waiters.delete(token);
         reject(new Error("Stockfish timed out waiting for " + token));
       }, timeoutMs);
@@ -35,7 +35,7 @@ export class StockfishEngine {
     if (!line) return;
     const waiter = this.waiters.get(line);
     if (waiter) {
-      window.clearTimeout(waiter.timer);
+      globalThis.clearTimeout(waiter.timer);
       this.waiters.delete(line);
       waiter.resolve();
     }
