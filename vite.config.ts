@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   plugins: [react()],
@@ -10,8 +11,8 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: {
-        popup: resolve(__dirname, "extension/popup.html"),
-        sidepanel: resolve(__dirname, "extension/sidepanel.html")
+        popup: resolve(fileURLToPath(new URL(".", import.meta.url)), "extension/popup.html"),
+        sidepanel: resolve(fileURLToPath(new URL(".", import.meta.url)), "extension/sidepanel.html")
       }
     }
   }
