@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { Activity, ArrowDownUp, Download, RotateCcw, Upload, ShieldCheck, BrainCircuit } from "lucide-react";
 import { ChessBoard } from "./components/ChessBoard";
-import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews } from "./services/storage";
+import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews, loadCoachProgress, saveCoachProgress } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo, UciScore } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
@@ -10,7 +10,8 @@ import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
 import { buildVariationLines } from "./services/variation-explorer";
 import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel, type OpponentGame, type OpponentReport, type ResponsePrediction, type ResponseBacktest } from "./services/opponent-intelligence";
-import { buildTrainingPlan, type TrainingPerspective, type TrainingReviewRecord, type TrainingReviewMove } from "./services/training-intelligence";
+import { buildTrainingPlan, type TrainingPerspective, type TrainingReviewRecord, type TrainingReviewMove, type TrainingExercise } from "./services/training-intelligence";
+import { EMPTY_COACH_PROGRESS, explainReviewedDecision, puzzleDifficulty, recordPuzzleAttempt, selectAdaptiveExercise, type CoachProgress } from "./services/chess-coach";
 import "./styles.css";
 
 type Mode = "study" | "post-game";
@@ -55,6 +56,10 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [trainingReviews, setTrainingReviews] = useState<TrainingReviewRecord[]>([]);
   const [trainingPerspective, setTrainingPerspective] = useState<TrainingPerspective>("both");
   const [revealedExercises, setRevealedExercises] = useState<string[]>([]);
+  const [coachProgress, setCoachProgress] = useState<CoachProgress>(EMPTY_COACH_PROGRESS);
+  const [activePuzzle, setActivePuzzle] = useState<TrainingExercise | null>(null);
+  const [puzzleStatus, setPuzzleStatus] = useState<"idle" | "active" | "solved">("idle");
+  const [puzzleFeedback, setPuzzleFeedback] = useState("");
   const [opponentPgn, setOpponentPgn] = useState("");
   const [opponentReports, setOpponentReports] = useState<OpponentReport[]>([]);
   const [opponentGames, setOpponentGames] = useState<OpponentGame[]>([]);
@@ -112,6 +117,12 @@ export default function App({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     let active = true;
+    loadCoachProgress().then((saved) => { if (active && saved) setCoachProgress(saved); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     loadAnalysis().then((saved) => {
       if (!active || !saved) return;
       try {
@@ -153,7 +164,23 @@ export default function App({ compact = false }: { compact?: boolean }) {
     try {
       const piece = next.get(from);
       const promotion = piece?.type === "p" && (to.endsWith("8") || to.endsWith("1")) ? "q" : undefined;
-      next.move({ from, to, promotion });
+      const played = next.move({ from, to, promotion });
+      if (activePuzzle && puzzleStatus === "active") {
+        const solved = played.san === activePuzzle.engineMoveSan;
+        const updated = recordPuzzleAttempt(coachProgress, puzzleDifficulty(activePuzzle), solved, new Date().toISOString().slice(0, 10), activePuzzle.id);
+        setCoachProgress(updated);
+        saveCoachProgress(updated).catch(() => setNotice("Puzzle result could not be saved locally"));
+        if (!solved) {
+          setPuzzleFeedback("Not the recorded engine PV first move. Try again; the board position has not changed.");
+          setNotice("Puzzle attempt not matched — try another move");
+          return;
+        }
+        setPuzzleStatus("solved");
+        setPuzzleFeedback(explainReviewedDecision(activePuzzle.grade, activePuzzle.centipawnLoss, activePuzzle.actualMoveSan, activePuzzle.engineMoveSan));
+        refresh(next);
+        setNotice("Puzzle solved — correct engine reference move");
+        return;
+      }
       refresh(next);
     } catch {
       setNotice("Illegal move — position unchanged");
@@ -217,6 +244,35 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setOpponentPgn(""); setOpponentReports([]); setOpponentGames([]); setResponsePrediction(null); setResponseBacktest(null); setOpponentSkipped(0); setSelectedOpponent("");
     saveOpponentCorpus("").catch(() => undefined); setNotice("Local opponent corpus cleared");
   };
+  const startAdaptivePuzzle = () => {
+    const selected = selectAdaptiveExercise(trainingPlan.exercises, coachProgress, coachProgress.solvedExerciseIds);
+    if (!selected) {
+      setPuzzleFeedback(trainingPlan.exercises.length ? "You have completed all currently available exercises. Review another game to generate fresh positions." : "Complete a Stockfish game review to generate your first practice positions.");
+      setActivePuzzle(null);
+      setPuzzleStatus("idle");
+      return;
+    }
+    try {
+      refresh(new Chess(selected.fen));
+      setActivePuzzle(selected);
+      setPuzzleStatus("active");
+      setPuzzleFeedback("Find the engine's reference move. Only the recorded principal-variation first move is scored as correct.");
+      setMode("study");
+      setNotice("Adaptive puzzle loaded — make your move on the board");
+    } catch {
+      setPuzzleFeedback("The stored exercise position could not be loaded.");
+    }
+  };
+
+  const clearCoachProgress = () => {
+    setCoachProgress(EMPTY_COACH_PROGRESS);
+    saveCoachProgress(EMPTY_COACH_PROGRESS).catch(() => setNotice("Could not reset coach progress"));
+    setActivePuzzle(null);
+    setPuzzleStatus("idle");
+    setPuzzleFeedback("Coach progress reset. Completed game reviews remain available.");
+    setNotice("Coach progress reset");
+  };
+
   const exportPgn = () => {
     const blob = new Blob([game.pgn()], { type: "application/x-chess-pgn" });
     const url = URL.createObjectURL(blob);
@@ -401,6 +457,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
       <div className="workspace">
         <section className="board-column">
           <div className="section-heading"><div><span className="eyebrow">LIVE POSITION</span><h1>Analysis board</h1></div><span className="turn-indicator">{game.turn() === "w" ? "WHITE" : "BLACK"} TO MOVE</span></div>
+          {activePuzzle && <div className="puzzle-banner"><div><b>ADAPTIVE PUZZLE · {puzzleDifficulty(activePuzzle).toUpperCase()}</b><span>{puzzleStatus === "solved" ? "SOLVED" : "YOUR MOVE"}</span></div><p>{puzzleFeedback}</p><div className="puzzle-banner-actions">{puzzleStatus === "solved" && <button className="small-action" onClick={startAdaptivePuzzle}>Next puzzle</button>}<button className="text-button" onClick={() => { setActivePuzzle(null); setPuzzleStatus("idle"); setPuzzleFeedback(""); setNotice("Puzzle mode closed"); }}>Exit puzzle</button></div></div>}
           <div className="board-frame"><ChessBoard game={game} onMove={makeMove} flipped={flipped} lastMove={game.history({ verbose: true }).slice(-1)[0] ?? null}/></div>
           <div className="board-controls">
             <button className="control-button" onClick={undo}><RotateCcw size={15}/> Undo</button>
@@ -554,6 +611,21 @@ export default function App({ compact = false }: { compact?: boolean }) {
               </div>
               {revealedExercises.includes(exercise.id) && <div className="training-answer">Engine PV first move: <b>{exercise.engineMoveSan}</b><span>Reference move at the review depth; other strong moves may exist.</span></div>}
             </div>) : <p className="muted">No qualifying exercise positions yet. Complete a full-game review with at least one non-best move and an available engine principal variation.</p>}
+            <div className="coach-panel">
+              <div className="panel-title"><span>ADAPTIVE CHESS COACH</span><span className="tag muted-tag">{coachProgress.streak} DAY STREAK</span></div>
+              <div className="coach-score-grid">
+                <div><b>{coachProgress.solved}</b><small>SOLVED</small></div>
+                <div><b>{coachProgress.attempted}</b><small>ATTEMPTS</small></div>
+                <div><b>{coachProgress.attempted ? Math.round(coachProgress.solved / coachProgress.attempted * 100) : 0}%</b><small>HIT RATE</small></div>
+              </div>
+              <p className="muted">Difficulty adapts from solved-exercise milestones. It is a practice progression, not an Elo rating.</p>
+              <button className="small-action coach-start" onClick={startAdaptivePuzzle} disabled={!trainingPlan.exercises.length}>Start adaptive puzzle</button>
+              {puzzleFeedback && !activePuzzle && <p className="coach-feedback">{puzzleFeedback}</p>}
+              <div className="coach-difficulty">
+                {(["easy", "medium", "hard"] as const).map((band) => <span key={band}>{band.toUpperCase()} <b>{coachProgress.byDifficulty[band].solved}/{coachProgress.byDifficulty[band].attempted}</b></span>)}
+              </div>
+              <button className="text-button" onClick={clearCoachProgress}>Reset coach progress</button>
+            </div>
             <div className="training-footer">
               <span className="muted">Local history keeps the latest 25 completed reviews.</span>
               <button className="text-button" onClick={() => { setTrainingReviews([]); saveTrainingReviews([]).catch(() => setNotice("Could not clear local training history")); setRevealedExercises([]); setNotice("Training history cleared"); }} disabled={!trainingReviews.length}>Clear training history</button>
