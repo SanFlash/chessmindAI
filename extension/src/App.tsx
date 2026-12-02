@@ -9,7 +9,7 @@ import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluati
 import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
 import { buildVariationLines } from "./services/variation-explorer";
-import { parsePgnCorpus, predictObservedResponses, type OpponentGame, type OpponentReport, type ResponsePrediction } from "./services/opponent-intelligence";
+import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel, type OpponentGame, type OpponentReport, type ResponsePrediction, type ResponseBacktest } from "./services/opponent-intelligence";
 import "./styles.css";
 
 type Mode = "study" | "post-game";
@@ -54,7 +54,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [opponentPgn, setOpponentPgn] = useState("");
   const [opponentReports, setOpponentReports] = useState<OpponentReport[]>([]);
   const [opponentGames, setOpponentGames] = useState<OpponentGame[]>([]);
-  const [responsePrediction, setResponsePrediction] = useState<ResponsePrediction | null>(null);
+  const [responsePrediction, setResponsePrediction] = useState<ResponsePrediction | null>(null);\n  const [responseBacktest, setResponseBacktest] = useState<ResponseBacktest | null>(null);
   const [opponentSkipped, setOpponentSkipped] = useState(0);
   const [selectedOpponent, setSelectedOpponent] = useState("");
   const reviewRequestRef = useRef(0);
@@ -199,7 +199,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   };
 
   const clearOpponentCorpus = () => {
-    setOpponentPgn(""); setOpponentReports([]); setOpponentGames([]); setResponsePrediction(null); setOpponentSkipped(0); setSelectedOpponent("");
+    setOpponentPgn(""); setOpponentReports([]); setOpponentGames([]); setResponsePrediction(null); setResponseBacktest(null); setOpponentSkipped(0); setSelectedOpponent("");
     saveOpponentCorpus("").catch(() => undefined); setNotice("Local opponent corpus cleared");
   };
   const exportPgn = () => {
@@ -410,6 +410,17 @@ export default function App({ compact = false }: { compact?: boolean }) {
                   <div className="opponent-subtitle">POSITION-SPECIFIC RESPONSE HISTORY</div>
                   <p className="muted">Finds moves this player actually made from the exact current position in your imported PGNs. Historical frequencies are not predictions.</p>
                   <button className="small-action" onClick={() => setResponsePrediction(predictObservedResponses(opponentGames, report.player, game.fen()))}>Check current position</button>
+                  <div className="opponent-subtitle">OUT-OF-GAME MODEL VALIDATION</div>
+                  <p className="muted">Tests whether moves from other games in this corpus can rank the selected player's held-out moves. Each test game is excluded from its own training data.</p>
+                  <button className="small-action" onClick={() => setResponseBacktest(evaluateObservedResponseModel(opponentGames, report.player))}>Run validation</button>
+                  {responseBacktest && <div className="response-prediction">
+                    <div className="response-summary">{responseBacktest.player} · {responseBacktest.evaluatedMoves} / {responseBacktest.totalPlayerMoves} moves evaluated · {responseBacktest.candidatePositions} positions</div>
+                    <div className="opponent-metrics">
+                      <span><b>{responseBacktest.coveragePct}%</b>Coverage</span><span><b>{responseBacktest.top1AccuracyPct}%</b>Top-1 hit rate</span><span><b>{responseBacktest.top3AccuracyPct}%</b>Top-3 hit rate</span>
+                      <span><b>{responseBacktest.meanLogLoss.toFixed(4)}</b>Mean log loss</span><span><b>{responseBacktest.meanBrierScore.toFixed(4)}</b>Mean Brier</span><span><b>{responseBacktest.evaluatedMoves}</b>Scored moves</span>
+                    </div>
+                    <p className="muted">{responseBacktest.note}</p>
+                  </div>}
                   {responsePrediction && <div className="response-prediction">
                     <div className="response-summary">{responsePrediction.observations} matching observation(s) · {responsePrediction.player}</div>
                     <p className="muted">{responsePrediction.message}</p>
