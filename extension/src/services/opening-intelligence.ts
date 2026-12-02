@@ -73,7 +73,7 @@ export function buildOpeningInsights(games: OpponentGame[], player: string): Ope
 
     const openingPlies = game.observations.filter((move) => move.moveNumber <= 4);
     const moves = openingPlies.map((move) => move.san);
-    if (moves.length) {
+    if (moves.length === 8) {
       const label = game.opening || (game.eco ? `ECO ${game.eco}` : "Unlabelled PGN line");
       const key = `${color}|${moves.join(" ")}`;
       const group = lineGroups.get(key) ?? {
