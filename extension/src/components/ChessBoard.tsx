@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type DragEvent } from "react";
 import type { Chess, Square } from "chess.js";
 
 const glyphs: Record<string, string> = {
@@ -33,7 +33,7 @@ export function ChessBoard({ game, onMove, flipped, lastMove }: Props) {
     else setSelected(null);
   };
 
-  const handleDrop = (event: React.DragEvent, square: Square) => {
+  const handleDrop = (event: DragEvent, square: Square) => {
     event.preventDefault();
     const from = event.dataTransfer.getData("text/plain") as Square;
     if (from && game.get(from)?.color === game.turn()) onMove(from, square);
