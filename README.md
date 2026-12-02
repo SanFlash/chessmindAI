@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img alt="Status" src="https://img.shields.io/badge/status-foundation-blueviolet">
+  <img alt="Status" src="https://img.shields.io/badge/status-engine--enabled-success">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Chromium%20MV3-blue">
   <img alt="License" src="https://img.shields.io/badge/license-TBD-lightgrey">
 </p>
@@ -172,7 +172,7 @@ npm test
 npm run build
 ```
 
-The build lifecycle copies the pinned Stockfish 19 lite single-threaded worker and its matching WASM file from `node_modules/stockfish/bin` into `extension/public/engine`.
+The build lifecycle copies the pinned Stockfish 19 lite single-threaded worker, matching WASM file, and upstream GPL notice from `node_modules/stockfish` into `extension/public/engine`.
 
 ### Load the unpacked extension
 
@@ -182,16 +182,9 @@ The build lifecycle copies the pinned Stockfish 19 lite single-threaded worker a
 4. Open the CHESSMIND AI popup and launch its full analysis side panel.
 5. Select **Analyze position** to run local Stockfish analysis.
 
-The selected single-threaded lite build does not require cross-origin isolation headers. The larger full engine is intentionally not bundled in this early build.
+The selected single-threaded lite build does not require cross-origin isolation headers. The larger full engine is intentionally not bundled in this early build. See [ENGINE_INTEGRATION.md](docs/ENGINE_INTEGRATION.md) for worker/UCI details and [THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) for licensing information.
 
 For UI development, run `npm run dev`. Chrome extension APIs are only available when loaded as an extension; the development fallback uses localStorage for basic position persistence.
-
-### Prerequisites planned
-
-- Node.js LTS and npm.
-- Python 3.11 or a project-pinned compatible version.
-- Google Chrome, Microsoft Edge or Brave for unpacked-extension testing.
-- Git.
 
 ## Configuration and secrets
 
