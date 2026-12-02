@@ -493,3 +493,29 @@
 .strategic-save-action{margin-top:8px}
 .strategic-save-message{margin:6px 0 0;color:#b9d8a8;font-size:8px}
 @media(max-width:520px){.strategic-learning-grid{grid-template-columns:1fr}}
+
+
+/* Phase 26 — strategic pattern replay and adaptive progress */
+.strategic-training-module{margin-top:12px;padding:11px;border:1px solid #536a79;border-radius:8px;background:linear-gradient(145deg,#17242d,#111a20)}
+.strategic-training-prompt{display:grid;gap:5px;margin:9px 0;padding:10px;border:1px solid #394d5a;border-radius:7px;background:#1a2831}
+.strategic-training-prompt>b{color:#d7c99b;font:9px Consolas,monospace;letter-spacing:.8px}
+.strategic-training-prompt>span{color:#e0e8e9;font-size:9px;line-height:1.5}
+.strategic-training-prompt>small{color:#91a2ad;font-size:8px}
+.strategic-training-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+.strategic-training-choice{display:grid;gap:4px;padding:10px;text-align:left;border:1px solid #394d5a;border-radius:7px;background:#192630;color:#e1e9e9;cursor:pointer}
+.strategic-training-choice b{font:13px Consolas,monospace}
+.strategic-training-choice span{color:#9aabb5;font-size:8px;text-transform:capitalize}
+.strategic-training-choice.selected{border-color:#d7c99b;background:#28313a}
+.strategic-training-choice.answer{border-color:#86b98a;background:#1d3328}
+.strategic-training-choice:disabled{cursor:default}
+.strategic-training-feedback{display:grid;gap:5px;margin:9px 0;padding:9px;border-radius:7px}
+.strategic-training-feedback.correct{border:1px solid #527e59;background:#1b3024}
+.strategic-training-feedback.incorrect{border:1px solid #815b56;background:#332321}
+.strategic-training-feedback>b{font:9px Consolas,monospace;letter-spacing:.8px}
+.strategic-training-feedback.correct>b{color:#a8d5ad}
+.strategic-training-feedback.incorrect>b{color:#e5a4a4}
+.strategic-training-feedback span{color:#dce5e4;font-size:9px;line-height:1.5}
+.strategic-training-feedback small{color:#9eacb4;font-size:8px;line-height:1.5}
+.strategic-training-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.strategic-training-empty{padding:9px;border:1px dashed #465966;border-radius:7px;color:#aebdc4;font-size:9px;line-height:1.5}
+@media(max-width:480px){.strategic-training-choices{grid-template-columns:1fr}}
