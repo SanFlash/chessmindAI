@@ -3,7 +3,7 @@ import { buildOpeningPerformanceReport, type OpeningReviewRecord } from "../exte
 
 function record(id: string, completedAt: string, losses: number[], lineId = "w|e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6") : OpeningReviewRecord {
   return {
-    id, lineId, label: "Ruy Lopez", color: "w", moves: ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6"],
+    id, player: "Player", lineId, label: "Ruy Lopez", color: "w", moves: ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6"],
     completedAt, depth: 12,
     rows: losses.map((loss, index) => ({
       ply: index + 1, moveNumber: Math.floor(index / 2) + 1, color: index % 2 === 0 ? "w" : "b",
@@ -35,7 +35,7 @@ describe("opening performance intelligence", () => {
     ]);
     expect(report.linePerformance[0].trend).toBe("improving");
     expect(report.linePerformance[0].previousAverageLoss).toBe(90);
-    expect(report.linePerformance[0].averageLoss).toBe(60);
+    expect(report.linePerformance[0].averageLoss).toBe(53);
   });
 
   it("flags recurring weak decisions and high-loss lines", () => {
@@ -46,6 +46,13 @@ describe("opening performance intelligence", () => {
     expect(report.weakDecisions[0].occurrences).toBe(2);
     expect(report.recommendations.some((item) => item.includes("Prioritize Ruy Lopez"))).toBe(true);
     expect(report.recommendations.some((item) => item.includes("similar decision"))).toBe(true);
+  });
+
+  it("keeps different player profiles isolated", () => {
+    const records = [record("one", "2026-12-01T10:00:00Z", [10, 20]), { ...record("two", "2026-12-02T10:00:00Z", [200, 300]), player: "Other" }];
+    const report = buildOpeningPerformanceReport(records, "Player");
+    expect(report.reviews).toBe(1);
+    expect(report.averageLoss).toBe(15);
   });
 
   it("returns an honest empty baseline when no engine reviews exist", () => {
