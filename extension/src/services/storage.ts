@@ -1,3 +1,4 @@
+import type { TrainingReviewRecord } from "./training-intelligence";
 import type { SavedAnalysis } from "../types/chess";
 
 const KEY = "chessmind.analysis.v1";
@@ -35,4 +36,25 @@ export async function loadOpponentCorpus(): Promise<string> {
     return (result[OPPONENT_CORPUS_KEY] as string | undefined) ?? "";
   }
   return localStorage.getItem(OPPONENT_CORPUS_KEY) ?? "";
+}
+
+const TRAINING_REVIEWS_KEY = "chessmind.training-reviews.v1";
+const MAX_TRAINING_REVIEWS = 25;
+
+export async function saveTrainingReviews(records: TrainingReviewRecord[]): Promise<void> {
+  const bounded = records.slice(-MAX_TRAINING_REVIEWS);
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    await chrome.storage.local.set({ [TRAINING_REVIEWS_KEY]: bounded });
+    return;
+  }
+  localStorage.setItem(TRAINING_REVIEWS_KEY, JSON.stringify(bounded));
+}
+
+export async function loadTrainingReviews(): Promise<TrainingReviewRecord[]> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    const result = await chrome.storage.local.get(TRAINING_REVIEWS_KEY);
+    return (result[TRAINING_REVIEWS_KEY] as TrainingReviewRecord[] | undefined) ?? [];
+  }
+  const raw = localStorage.getItem(TRAINING_REVIEWS_KEY);
+  return raw ? (JSON.parse(raw) as TrainingReviewRecord[]) : [];
 }
