@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Chess, type Square } from "chess.js";
-import { Activity, ArrowDownUp, ChevronLeft, ChevronRight, Download, RotateCcw, Upload, ShieldCheck, BrainCircuit } from "lucide-react";
+import { Activity, ArrowDownUp, Download, RotateCcw, Upload, ShieldCheck, BrainCircuit } from "lucide-react";
 import { ChessBoard } from "./components/ChessBoard";
 import { loadAnalysis, saveAnalysis } from "./services/storage";
 import "./styles.css";
@@ -73,7 +73,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     const moves = game.history({ verbose: true });
     if (moves.length) {
       const replay = new Chess();
-      moves.slice(0, -1).forEach((move) => replay.move(move));
+      moves.slice(0, -1).forEach((move) => replay.move({ from: move.from, to: move.to, promotion: move.promotion }));
       refresh(replay);
     } else refresh(next);
   };
