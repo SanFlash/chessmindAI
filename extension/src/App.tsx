@@ -212,8 +212,9 @@ export default function App({ compact = false }: { compact?: boolean }) {
     }
   };
 
-  const reset = () => { refresh(new Chess()); setNotice("New study started"); };
+  const reset = () => { if (activePuzzle) { setNotice("Exit the active puzzle before starting a new game"); return; } refresh(new Chess()); setNotice("New study started"); };
   const undo = () => {
+    if (activePuzzle) { setNotice("Undo is disabled during an active puzzle"); return; }
     const next = new Chess(game.fen());
     next.undo();
     const moves = game.history({ verbose: true });
@@ -225,6 +226,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   };
 
   const importFen = () => {
+    if (activePuzzle) { setNotice("Exit the active puzzle before importing a position"); return; }
     try {
       const next = new Chess(fenInput.trim());
       refresh(next);
@@ -236,6 +238,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   };
 
   const importPgn = () => {
+    if (activePuzzle) { setNotice("Exit the active puzzle before importing a game"); return; }
     try {
       const next = new Chess();
       next.loadPgn(pgnInput);
@@ -581,7 +584,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
                   <span>LINE #{line.rank}</span><b>{line.score}</b><small>DEPTH {line.depth ?? "—"}</small>
                 </button>
                 <p>{line.legal ? line.san.join(" ") : "Engine line contains an illegal or incomplete move sequence."}</p>
-                {line.legal && line.firstMove && <button className="small-action variation-play" onClick={() => {
+                {line.legal && line.firstMove && <button className="small-action variation-play" disabled={Boolean(activePuzzle)} onClick={() => {
                   if (analysisFenRef.current !== game.fen()) { setNotice("Re-run analysis for the current board before applying this line"); return; }
                   const next = new Chess(game.fen());
                   try { next.move(line.firstMove!); refresh(next); setNotice("First move from selected engine line applied"); }
