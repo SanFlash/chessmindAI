@@ -28,4 +28,27 @@ describe("tactical motif candidates", () => {
     const findings = detectTactics(after, before);
     expect(findings.some((item) => item.motif === "discovered-attack" && item.attacker === "e1" && item.targets.includes("e8"))).toBe(true);
   });
+
+  it("detects a double check on the side-to-move king", () => {
+    const findings = detectTactics("3rr2k/8/8/8/1b6/8/8/4K3 w - - 0 1");
+    expect(findings.some((item) => item.motif === "double-check" && item.targets.includes("e1"))).toBe(true);
+  });
+
+  it("detects a sole defender overloaded across two attacked pieces", () => {
+    const findings = detectTactics("3rr2k/8/8/3R4/4B3/2N5/8/K7 w - - 0 1");
+    expect(findings.some((item) => item.motif === "overloaded-defender" && item.attacker === "c3" && item.targets.includes("d5") && item.targets.includes("e4"))).toBe(true);
+  });
+
+  it("detects a removable sole defender under attack", () => {
+    const findings = detectTactics("4r2k/6b1/8/8/4Q3/2N5/8/K7 w - - 0 1");
+    expect(findings.some((item) => item.motif === "removal-of-defender-candidate" && item.targets.includes("c3") && item.targets.includes("e4"))).toBe(true);
+  });
+
+  it("distinguishes a clearance candidate when the last move vacates a slider ray", () => {
+    const before = "4k3/8/8/8/8/8/4B3/4R2K w - - 0 1";
+    const after = "4k3/8/8/8/8/3B4/8/4R2K b - - 1 1";
+    const findings = detectTactics(after, before);
+    expect(findings.some((item) => item.motif === "clearance-candidate" && item.targets.includes("e2") && item.targets.includes("e8"))).toBe(true);
+  });
+
 });
