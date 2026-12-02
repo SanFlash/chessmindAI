@@ -46,6 +46,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [multiPv, setMultiPv] = useState(3);
   const engineRef = useRef<StockfishEngine | null>(null);
   const analysisFenRef = useRef(game.fen());
+  const cancelledAnalysisRef = useRef(false);
 
   const refresh = useCallback((next: Chess) => {
     setGame(next);
@@ -63,6 +64,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     if (engineState === "analyzing") {
+      cancelledAnalysisRef.current = true;
       engineRef.current?.stop().catch(() => undefined);
       setEngineState("idle");
     }
@@ -160,11 +162,13 @@ export default function App({ compact = false }: { compact?: boolean }) {
 
   const runAnalysis = async () => {
     if (engineState === "analyzing") {
+      cancelledAnalysisRef.current = true;
       await engineRef.current?.stop();
       setEngineState("complete");
       setNotice("Engine analysis stopped");
       return;
     }
+    cancelledAnalysisRef.current = false;
     setEngineState("loading");
     setEngineError("");
     setEngineLines({});
@@ -178,6 +182,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
         setEngineLines((current) => ({ ...current, [info.multipv ?? 1]: info }));
       }, (message) => setEngineError(message));
       setEngineBestMove(pvToSan(fen, [best]).split(" ")[0] || best);
+      if (cancelledAnalysisRef.current) return;
       setEngineState("complete");
       setNotice("Stockfish analysis complete");
     } catch (error) {
