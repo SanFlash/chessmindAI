@@ -18,7 +18,7 @@ describe("engine-verified opening preparation", () => {
   it("measures Black's loss from Black's perspective", () => {
     const row = reviewOpeningMove({
       ply: 2, moveNumber: 1, color: "b", actualMoveSan: "e5",
-      bestMoveSan: "c5", fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+      bestMoveSan: "c5", fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
       beforeScore: { kind: "cp", value: 80 },
       afterScore: { kind: "cp", value: 145 }
     });
