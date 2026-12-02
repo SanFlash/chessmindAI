@@ -411,3 +411,16 @@
 .endgame-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}.endgame-grid>div{display:flex;flex-direction:column;gap:5px;padding:11px;border:1px solid #303830;border-radius:9px;background:#171c18}.endgame-grid small{font:9px Consolas,monospace;letter-spacing:1px;color:#8e988d}.endgame-grid b{font:12px 'DM Mono',monospace;color:#e0d4ad}.endgame-pawns{display:grid;gap:7px;margin:10px 0}.endgame-pawns>div{display:flex;gap:10px;align-items:center;padding:9px 11px;border:1px solid #3a4938;border-radius:8px;background:#1a241b}.endgame-pawns b{color:#b9d8a8;font:12px 'DM Mono',monospace}.endgame-pawns span,.endgame-tablebase span{font-size:11px;color:#aeb5aa}.endgame-note{font-size:11px;line-height:1.5;color:#c1c6ba;margin:8px 0}.endgame-tablebase{display:flex;flex-direction:column;gap:5px;margin-top:12px;padding:10px;border:1px solid #594b2e;border-radius:8px;background:#211f18}.endgame-tablebase b{font:9px Consolas,monospace;letter-spacing:1px;color:#d6b96e}
 
 .tablebase-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}.tablebase-toolbar>div{display:grid;gap:4px}.tablebase-toolbar>div>span{font-size:9px;color:#9aa69a}.tablebase-toolbar .small-action{white-space:nowrap}.tablebase-error{color:#f0a19b!important}.tablebase-result{display:grid;gap:8px;margin-top:7px}.tablebase-outcome{display:flex;align-items:center;gap:9px;padding:9px;border:1px solid #526b4c;border-radius:7px;background:#18231a}.tablebase-outcome b{font:15px Consolas,monospace;color:#bfe2a8}.tablebase-outcome span{font-size:9px;color:#c1cbbd}.tablebase-moves{display:grid;gap:5px}.tablebase-moves>small{font:9px Consolas,monospace;letter-spacing:.8px;color:#a3ae9f}.tablebase-moves>div{display:flex;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:6px;background:#171d18}.tablebase-moves b{font:10px Consolas,monospace;color:#e5d8ad}.tablebase-moves span{font-size:8px;color:#aab5a8;text-align:right}.tablebase-result a{font-size:9px;color:#9fb9d8;text-decoration:none}
+
+
+/* Phase 21 — transparent positional descriptors */
+.strategic-panel{border-color:#394a58;background:linear-gradient(145deg,#141d24,#11171c)}
+.strategic-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.strategic-side{display:grid;gap:7px;padding:10px;border:1px solid #34434d;border-radius:8px;background:#172129}
+.strategic-side>b{color:#e0d3a5;font:10px Consolas,monospace;letter-spacing:1px}
+.strategic-side>span{display:flex;justify-content:space-between;gap:7px;color:#91a2ad;font-size:8px}
+.strategic-side strong{color:#d4ddd9;font:9px Consolas,monospace;text-align:right}
+.strategic-findings{display:grid;gap:5px;margin-top:9px}
+.strategic-findings p{margin:0;padding:7px 9px;border-left:2px solid #71899b;background:#19232b;color:#c8d3d9;font-size:9px;line-height:1.45}
+.strategic-caveat{margin:9px 0 0;color:#8998a2;font-size:8px;line-height:1.55}
+@media(max-width:480px){.strategic-columns{grid-template-columns:1fr}}
