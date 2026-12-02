@@ -14,7 +14,7 @@
 
 ## Project status
 
-The repository now includes a Chromium MV3 extension with a React/TypeScript popup and side panel, chess.js legal-move board, FEN/PGN import and export, local persistence, and a Stockfish.js 19.0.1 lite single-threaded WASM integration. The build copies the pinned engine loader and matching WASM binary into the extension bundle. The dashboard can request depth-limited MultiPV analysis and display engine scores and legal SAN principal variations. Phase 3 adds a full-game review workflow with position-by-position Stockfish evaluation, approximate move-quality grading, progress reporting and verified board-event tags. Phase 4 adds board-pattern candidates for forks, pins, skewers, discovered attacks and loose pieces. Phase 6 adds local PGN-based descriptive player profiles. Phase 7 adds exact-position historical response frequencies from supplied PGNs. Phase 8 adds leave-one-game-out offline validation with coverage, top-1/top-3 hit rate, log loss and multiclass Brier score; results are corpus-specific and not a future-performance guarantee. Platform integrations and endgame/tablebase features remain unimplemented.
+The repository now includes a Chromium MV3 extension with a React/TypeScript popup and side panel, chess.js legal-move board, FEN/PGN import and export, local persistence, and a Stockfish.js 19.0.1 lite single-threaded WASM integration. The build copies the pinned engine loader and matching WASM binary into the extension bundle. The dashboard can request depth-limited MultiPV analysis and display engine scores and legal SAN principal variations. Phase 3 adds a full-game review workflow with position-by-position Stockfish evaluation, approximate move-quality grading, progress reporting and verified board-event tags. Phase 4 adds board-pattern candidates for forks, pins, skewers, discovered attacks and loose pieces. Phase 6 adds local PGN-based descriptive player profiles. Phase 7 adds exact-position historical response frequencies from supplied PGNs. Phase 8 adds leave-one-game-out offline validation with coverage, top-1/top-3 hit rate, log loss and multiclass Brier score; results are corpus-specific and not a future-performance guarantee. Phase 9 adds local training history, side-specific performance summaries, phase-based evidence and replayable positions from completed game reviews. Platform integrations and endgame/tablebase features remain unimplemented.
 
 ## Product vision
 
@@ -44,7 +44,7 @@ Supported workflows are analysis, study, training and post-game review. The exte
 | Opponent intelligence | Local PGN profiles, exact-position response frequencies and leakage-free offline backtesting | Phase 6–8 implemented |
 | Move prediction | Calibrated estimates with explicit uncertainty | Planned |
 | Opening/endgame | Opening classification and tablebase integration where available | Planned |
-| Review analytics | Position-by-position Stockfish review, approximate move grading and board-event tags | Phase 3 implemented |
+| Review analytics | Position-by-position Stockfish review, approximate move grading and board-event tags | Phase 3 implemented |\n| Training intelligence | Local review history, side-specific summaries, evidence-based recommendations and replay exercises | Phase 9 implemented |
 | Explanation service | Structured, engine-grounded explanations in English and Hindi | Planned |
 
 ## Phase 3 — Full-game engine review
@@ -60,7 +60,7 @@ CHESSMIND AI can review an imported or played game position by position using th
 
 Move-grade thresholds are documented heuristics, not official FIDE classifications. Engine depth is capped at 12 for full-game review to keep the workflow practical in a browser extension. A long game can take several minutes because each ply requires an engine evaluation.
 
-See [Game Review Architecture](docs/GAME_REVIEW.md) for scoring details and limitations.
+See [Game Review Architecture](docs/GAME_REVIEW.md) for scoring details and limitations. Completed reviews now feed the local [Training Intelligence](docs/TRAINING_INTELLIGENCE.md) workflow: choose a side, inspect recurring high-loss phases and load the highest-loss positions to practice before revealing the engine's first principal-variation move.
 
 ## Phase 4 — Tactical intelligence
 
