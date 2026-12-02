@@ -35,10 +35,11 @@ describe("spaced repetition training scheduler", () => {
 
   it("prioritizes overdue exercises and reports daily activity", () => {
     let state = recordScheduledAttempt(EMPTY_TRAINING_SCHEDULE, "a", 5, "2026-11-28");
-    state = recordScheduledAttempt(state, "b", 5, "2026-12-01");
+    state = recordScheduledAttempt(state, "b", 5, "2026-12-02");
     const queue = buildTrainingSchedule([exercise("a"), exercise("b"), exercise("c")], state, "2026-12-02");
     expect(queue.due.map((item) => item.exercise.id)).toEqual(["a", "c"]);
     expect(queue.due[0].overdueDays).toBe(3);
-    expect(queue.completedToday).toBe(0);
+    expect(queue.upcoming.map((item) => item.exercise.id)).toEqual(["b"]);
+    expect(queue.completedToday).toBe(1);
   });
 });
