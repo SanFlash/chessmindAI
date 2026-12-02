@@ -43,7 +43,8 @@ Supported workflows are analysis, study, training and post-game review. The exte
 | Variation explorer | Legal SAN branches, engine-ranked lines and first-move study branching | Phase 5 implemented |
 | Opponent intelligence | Local PGN profiles, exact-position response frequencies and leakage-free offline backtesting | Phase 6–8 implemented |
 | Move prediction | Calibrated estimates with explicit uncertainty | Planned |
-| Opening repertoire | Exact PGN move-order summaries and repeated-prefix recall drills | Phase 12 implemented |\n| Endgame | Tablebase integration where available | Planned |
+| Opening repertoire | Exact PGN move-order summaries and repeated-prefix recall drills | Phase 12 implemented |
+| Endgame | Tablebase integration where available | Planned |
 | Review analytics | Position-by-position Stockfish review, approximate move grading and board-event tags | Phase 3 implemented |
 | Training intelligence | Local review history, side-specific summaries, evidence-based recommendations and replay exercises | Phase 9 implemented |
 | Chess coach | Adaptive replay puzzles, PV-first-move validation, local progress and streak counters | Phase 10 implemented |
