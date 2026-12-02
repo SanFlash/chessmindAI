@@ -9,6 +9,7 @@ export interface TrainingReviewMove {
   color: "w" | "b";
   actualMoveSan: string;
   bestMoveSan: string | null;
+  engineLineSan?: string[];
   fen: string;
   grade: MoveGrade;
   centipawnLoss: number | null;
@@ -28,6 +29,7 @@ export interface TrainingExercise {
   color: "w" | "b";
   actualMoveSan: string;
   engineMoveSan: string;
+  engineLineSan?: string[];
   grade: MoveGrade;
   centipawnLoss: number;
   phase: GamePhase;
@@ -161,6 +163,7 @@ export function buildTrainingPlan(
       color: move.color,
       actualMoveSan: move.actualMoveSan,
       engineMoveSan: move.bestMoveSan!,
+      engineLineSan: move.engineLineSan?.length ? move.engineLineSan.slice(0, 5) : [move.bestMoveSan!],
       grade: move.grade,
       centipawnLoss: move.centipawnLoss!,
       phase: phaseForMove(move.moveNumber)
