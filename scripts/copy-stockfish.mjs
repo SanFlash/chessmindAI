@@ -9,6 +9,6 @@ const engineSource = resolve(packageRoot, "bin");
 const target = resolve(process.cwd(), "extension/public/engine");
 
 await mkdir(target, { recursive: true });
-await copyFile(resolve(engineSource, "stockfish-19-lite-single.js"), resolve(target, "stockfish.js"));
-await copyFile(resolve(engineSource, "stockfish-19-lite-single.wasm"), resolve(target, "stockfish.wasm"));
+await copyFile(resolve(engineSource, "stockfish-19-lite-single.js"), resolve(target, "stockfish-19-lite-single.js"));
+await copyFile(resolve(engineSource, "stockfish-19-lite-single.wasm"), resolve(target, "stockfish-19-lite-single.wasm"));
 console.log("Stockfish 19 lite single-threaded engine copied to extension/public/engine.");
