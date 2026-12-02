@@ -62,11 +62,12 @@ export default function App({ compact = false }: { compact?: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (engineState === "analyzing") {
+    analysisRequestRef.current += 1;
+    if (engineState === "analyzing" || engineState === "loading") {
       cancelledAnalysisRef.current = true;
       engineRef.current?.stop().catch(() => undefined);
-      setEngineState("idle");
     }
+    setEngineState("idle");
     setEngineLines({});
     setEngineBestMove("—");
   }, [game.fen()]);
@@ -160,7 +161,8 @@ export default function App({ compact = false }: { compact?: boolean }) {
   };
 
   const runAnalysis = async () => {
-    if (engineState === "analyzing") {
+    if (engineState === "analyzing" || engineState === "loading") {
+      analysisRequestRef.current += 1;
       cancelledAnalysisRef.current = true;
       await engineRef.current?.stop();
       setEngineState("complete");
@@ -179,10 +181,12 @@ export default function App({ compact = false }: { compact?: boolean }) {
       setNotice("Starting local Stockfish engine…");
       setEngineState("analyzing");
       const best = await engineRef.current!.analyze(fen, depth, multiPv, (info) => {
-        setEngineLines((current) => ({ ...current, [info.multipv ?? 1]: info }));
-      }, (message) => setEngineError(message));
+        if (analysisRequestRef.current === requestId && !cancelledAnalysisRef.current) {
+          setEngineLines((current) => ({ ...current, [info.multipv ?? 1]: info }));
+        }
+      }, (message) => { if (analysisRequestRef.current === requestId) setEngineError(message); });
+      if (analysisRequestRef.current !== requestId || cancelledAnalysisRef.current) return;
       setEngineBestMove(pvToSan(fen, [best]).split(" ")[0] || best);
-      if (cancelledAnalysisRef.current) return;
       setEngineState("complete");
       setNotice("Stockfish analysis complete");
     } catch (error) {
