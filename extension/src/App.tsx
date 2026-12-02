@@ -177,7 +177,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
       const best = await engineRef.current!.analyze(fen, depth, multiPv, (info) => {
         setEngineLines((current) => ({ ...current, [info.multipv ?? 1]: info }));
       }, (message) => setEngineError(message));
-      setEngineBestMove(best);
+      setEngineBestMove(pvToSan(fen, [best]).split(" ")[0] || best);
       setEngineState("complete");
       setNotice("Stockfish analysis complete");
     } catch (error) {
@@ -233,7 +233,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
         <aside className="insight-column">
           <section className="panel position-panel">
             <div className="panel-title"><span>POSITION OVERVIEW</span><span className="live-dot">● READY</span></div>
-            <div className="eval-placeholder"><div className="eval-score">{scoreText(engineLines[1])}</div><div><b>{engineState === "analyzing" ? "Stockfish calculating…" : engineState === "complete" ? "Stockfish analysis" : engineState === "error" ? "Engine error" : "Stockfish ready to start"}</b><p>{engineError || (engineBestMove !== "—" ? `Best move: ${engineBestMove}` : "Local Stockfish WASM · Lite single-threaded build")}</p></div></div>
+            <div className="eval-placeholder"><div className="eval-score">{scoreText(engineLines[1])}</div><div><b>{engineState === "analyzing" ? "Stockfish calculating…" : engineState === "complete" ? "Stockfish analysis" : engineState === "error" ? "Engine error" : "Stockfish ready to start"}</b><p>{engineError || (engineBestMove !== "—" ? `Best move: ${engineBestMove} · score from side to move` : "Local Stockfish WASM · Lite single-threaded build")}</p></div></div>
             <div className="stat-grid"><div><small>MOVE</small><b>{Math.floor(history.length / 2) + 1}</b></div><div><small>TURN</small><b>{game.turn() === "w" ? "White" : "Black"}</b></div><div><small>STATUS</small><b>{game.isCheckmate() ? "Mate" : game.isDraw() ? "Draw" : game.isCheck() ? "Check" : "Active"}</b></div></div>
           </section>
 
