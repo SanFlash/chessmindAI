@@ -846,6 +846,21 @@ export default function App({ compact = false }: { compact?: boolean }) {
               <div><b>{trainingPlan.grades.blunder}</b><small>BLUNDERS</small></div>
               <div><b>{trainingPlan.grades.mistake}</b><small>MISTAKES</small></div>
             </div>
+            <div className="training-schedule-panel">
+              <div className="opponent-subtitle">SPACED-REPETITION REVISION QUEUE</div>
+              <div className="training-schedule-summary">
+                <span><b>{trainingSchedule.due.length}</b> Due now</span>
+                <span><b>{trainingSchedule.upcoming.length}</b> Upcoming</span>
+                <span><b>{trainingSchedule.completedToday}</b> Reviewed today</span>
+              </div>
+              <button className="small-action" onClick={startScheduledPuzzle} disabled={!trainingSchedule.due.length || Boolean(activePuzzle)}>Start next due revision</button>
+              {trainingSchedule.due.length ? <div className="training-schedule-list">{trainingSchedule.due.slice(0, 3).map((item) => <div key={item.exercise.id}>
+                <b>{item.exercise.moveNumber}{item.exercise.color === "w" ? "." : "…"} {item.exercise.phase}</b>
+                <span>{item.exercise.grade} · {item.exercise.centipawnLoss} cp loss</span>
+                <small>{item.overdueDays ? `${item.overdueDays} day(s) overdue` : "Due today"} · {item.attempts} attempt(s)</small>
+              </div>)}</div> : <p className="muted">{trainingSchedule.upcoming.length ? `Next revision due ${trainingSchedule.upcoming[0].dueDate}. Complete it when it becomes due.` : "No scheduled revisions yet. Available exercises will enter today's queue automatically."}</p>}
+              <p className="muted">Successful recall schedules 1 day, then 3 days, then an ease-adjusted interval. An incorrect attempt resets the interval to 1 day. This is a local SM-2-inspired heuristic, not a validated learning-science guarantee.</p>
+            </div>
             {trainingPlan.recommendations.map((item) => <div className="training-recommendation" key={item.id}>
               <div><b>{item.title}</b><span className={`training-priority priority-${item.priority}`}>{item.priority.toUpperCase()}</span></div>
               <p>{item.detail}</p><small>{item.evidenceCount} supporting observation(s)</small>
