@@ -156,7 +156,35 @@ chessmindAI/
 
 ## Local setup
 
-The first implementation phase will add the runnable extension and backend package manifests. Until then, this repository contains architecture and project-governance documentation only.
+### Prerequisites
+
+- Node.js 20 or newer and npm.
+- Google Chrome, Microsoft Edge or Brave.
+- Git.
+
+### Install and build
+
+```bash
+git clone https://github.com/SanFlash/chessmindAI.git
+cd chessmindAI
+npm install
+npm test
+npm run build
+```
+
+The build lifecycle copies the pinned Stockfish 19 lite single-threaded worker and its matching WASM file from `node_modules/stockfish/bin` into `extension/public/engine`.
+
+### Load the unpacked extension
+
+1. Open `chrome://extensions` (or the equivalent in Edge/Brave).
+2. Enable **Developer mode**.
+3. Select **Load unpacked** and choose `dist/`.
+4. Open the CHESSMIND AI popup and launch its full analysis side panel.
+5. Select **Analyze position** to run local Stockfish analysis.
+
+The selected single-threaded lite build does not require cross-origin isolation headers. The larger full engine is intentionally not bundled in this early build.
+
+For UI development, run `npm run dev`. Chrome extension APIs are only available when loaded as an extension; the development fallback uses localStorage for basic position persistence.
 
 ### Prerequisites planned
 
