@@ -55,8 +55,8 @@ export default function App({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     const workerUrl = typeof chrome !== "undefined" && chrome.runtime?.getURL
-      ? chrome.runtime.getURL("engine/stockfish.js")
-      : new URL("/engine/stockfish.js", window.location.origin).toString();
+      ? chrome.runtime.getURL("engine/stockfish-19-lite-single.js")
+      : new URL("/engine/stockfish-19-lite-single.js", window.location.origin).toString();
     engineRef.current = new StockfishEngine(workerUrl);
     return () => { engineRef.current?.dispose(); engineRef.current = null; };
   }, []);
