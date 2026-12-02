@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { Activity, ArrowDownUp, Download, RotateCcw, Upload, ShieldCheck, BrainCircuit } from "lucide-react";
 import { ChessBoard } from "./components/ChessBoard";
-import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews, loadCoachProgress, saveCoachProgress } from "./services/storage";
+import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews, loadCoachProgress, saveCoachProgress, loadOpeningPracticeProgress, saveOpeningPracticeProgress } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo, UciScore } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
@@ -12,6 +12,7 @@ import { buildVariationLines } from "./services/variation-explorer";
 import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel, type OpponentGame, type OpponentReport, type ResponsePrediction, type ResponseBacktest } from "./services/opponent-intelligence";
 import { buildTrainingPlan, type TrainingPerspective, type TrainingReviewRecord, type TrainingReviewMove, type TrainingExercise } from "./services/training-intelligence";
 import { buildOpeningInsights } from "./services/opening-intelligence";
+import { EMPTY_OPENING_PRACTICE_PROGRESS, recordOpeningRecallAttempt, type OpeningPracticeProgress, type OpeningRecallDrill } from "./services/opening-practice";
 import { EMPTY_COACH_PROGRESS, explainReviewedDecision, puzzleDifficulty, recordPuzzleAttempt, selectAdaptiveExercise, type CoachProgress } from "./services/chess-coach";
 import "./styles.css";
 
@@ -70,6 +71,9 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [opponentSkipped, setOpponentSkipped] = useState(0);
   const [selectedOpponent, setSelectedOpponent] = useState("");
   const [revealedOpeningDrills, setRevealedOpeningDrills] = useState<string[]>([]);
+  const [openingPracticeProgress, setOpeningPracticeProgress] = useState<OpeningPracticeProgress>(EMPTY_OPENING_PRACTICE_PROGRESS);
+  const [openingRecallAnswers, setOpeningRecallAnswers] = useState<Record<string, string>>({});
+  const [openingRecallFeedback, setOpeningRecallFeedback] = useState<Record<string, string>>({});
   const reviewRequestRef = useRef(0);
   const engineRef = useRef<StockfishEngine | null>(null);
   const analysisFenRef = useRef(game.fen());
@@ -121,6 +125,12 @@ export default function App({ compact = false }: { compact?: boolean }) {
   useEffect(() => {
     let active = true;
     loadCoachProgress().then((saved) => { if (active && saved) setCoachProgress(saved); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadOpeningPracticeProgress().then((saved) => { if (active && saved) setOpeningPracticeProgress(saved); }).catch(() => undefined);
     return () => { active = false; };
   }, []);
 
@@ -251,6 +261,14 @@ export default function App({ compact = false }: { compact?: boolean }) {
     } catch {
       setNotice("Invalid PGN. Check the game notation and try again.");
     }
+  };
+
+  const submitOpeningRecall = (drill: OpeningRecallDrill) => {
+    const answer = openingRecallAnswers[drill.id] ?? "";
+    const attempt = recordOpeningRecallAttempt(openingPracticeProgress, drill.id, answer, drill.candidates.map((candidate) => candidate.san));
+    setOpeningPracticeProgress(attempt.progress);
+    saveOpeningPracticeProgress(attempt.progress).catch(() => setNotice("Opening practice result could not be saved locally"));
+    setOpeningRecallFeedback((current) => ({ ...current, [drill.id]: attempt.correct ? "Correct — this move appears in the supplied games for this position." : `Not matched. Recorded move(s): ${drill.candidates.map((candidate) => candidate.san).join(", ")}. Try again.` }));
   };
 
   const analyzeOpponentCorpus = () => {
@@ -556,11 +574,22 @@ export default function App({ compact = false }: { compact?: boolean }) {
                     }}>Load line on board</button>
                   </div>)}</div> : <p className="muted">No opening move sequences were found for this player.</p>}
                   <div className="opponent-subtitle">OPENING RECALL DRILLS · MOVE FIVE</div>
-                  <p className="muted">Repeated four-move prefixes with the player's recorded fifth move. Reveal the continuation to test opening recall.</p>
+                  <p className="muted">Repeated four-move prefixes with the player's recorded fifth move. Enter SAN notation from memory; any move recorded in this repeated position is accepted.</p>
+                  <div className="opening-practice-summary">
+                    <span><b>{openingPracticeProgress.attempts}</b> Attempts</span>
+                    <span><b>{openingPracticeProgress.attempts ? Math.round(openingPracticeProgress.correct / openingPracticeProgress.attempts * 100) : 0}%</b> Recall accuracy</span>
+                    <span><b>{openingPracticeProgress.currentStreak}</b> Current streak</span>
+                    <span><b>{openingPracticeProgress.bestStreak}</b> Best streak</span>
+                  </div>
                   {openingInsights.drills.length ? <div className="opening-drill-list">{openingInsights.drills.map((drill) => <div className="opening-drill-card" key={drill.id}>
                     <div className="opening-line-head"><b>{drill.color === "w" ? "WHITE TO MOVE" : "BLACK TO MOVE"}</b><span>{drill.games} matching games</span></div>
                     <p>{drill.prefix.join(" ")}</p>
-                    <button className="small-action" onClick={() => setRevealedOpeningDrills((current) => current.includes(drill.id) ? current.filter((id) => id !== drill.id) : [...current, drill.id])}>{revealedOpeningDrills.includes(drill.id) ? "Hide continuation" : "Reveal recorded fifth move"}</button>
+                    <div className="opening-practice-entry">
+                      <input aria-label="Your fifth move in SAN notation" value={openingRecallAnswers[drill.id] ?? ""} placeholder="Enter your move (e.g. O-O)" onChange={(event) => setOpeningRecallAnswers((current) => ({ ...current, [drill.id]: event.target.value }))} onKeyDown={(event) => { if (event.key === "Enter") submitOpeningRecall(drill); }} />
+                      <button className="small-action" onClick={() => submitOpeningRecall(drill)}>Check move</button>
+                    </div>
+                    {openingRecallFeedback[drill.id] && <p className="opening-practice-feedback" role="status">{openingRecallFeedback[drill.id]}</p>}
+                    <button className="text-button" onClick={() => setRevealedOpeningDrills((current) => current.includes(drill.id) ? current.filter((id) => id !== drill.id) : [...current, drill.id])}>{revealedOpeningDrills.includes(drill.id) ? "Hide answer" : "Reveal recorded fifth move(s)"}</button>
                     {revealedOpeningDrills.includes(drill.id) && <div className="opening-drill-answer">{drill.candidates.map((candidate) => <span key={candidate.san}><b>{candidate.san}</b> · {candidate.games} game(s) · {candidate.percentage}% observed</span>)}</div>}
                   </div>)}</div> : <p className="muted">No repeated fifth-move positions yet. At least two supplied games must share the same first four moves.</p>}
                   <p className="confidence-note">{openingInsights.note}</p>
