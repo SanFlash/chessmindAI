@@ -10,6 +10,7 @@ import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
 import { analyzeEndgame } from "./services/endgame-intelligence";
 import { analyzeStrategicPosition } from "./services/strategic-intelligence";
+import { analyzePositionalDetails } from "./services/positional-details";
 import { probeSyzygyTablebase, TablebaseProbeError, type TablebaseResult } from "./services/syzygy-tablebase";
 import { buildVariationLines } from "./services/variation-explorer";
 import { explainPrincipalVariation, type ExplanationLanguage } from "./services/chess-explanations";
@@ -193,6 +194,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     : null, [selectedVariation, explanationLanguage, engineLines]);
   const endgameReport = useMemo(() => analyzeEndgame(game.fen()), [game, revision]);
   const strategicReport = useMemo(() => analyzeStrategicPosition(game.fen()), [game, revision]);
+  const positionalDetails = useMemo(() => analyzePositionalDetails(game.fen()), [game, revision]);
   const probeCurrentTablebase = useCallback(async () => {
     const fen = game.fen();
     const requestId = ++tablebaseRequestRef.current;
@@ -965,6 +967,23 @@ export default function App({ compact = false }: { compact?: boolean }) {
             </div>
             <div className="strategic-findings">{strategicReport.summary.map((item, index) => <p key={index}>{item}</p>)}</div>
             <p className="strategic-caveat">{strategicReport.caveat}</p>
+            <div className="positional-detail-block">
+              <div className="panel-title"><span>DEEP POSITIONAL DIAGNOSTICS</span><span className="tag muted-tag">PHASE 22</span></div>
+              <div className="positional-detail-grid">
+                {([["WHITE", positionalDetails.white], ["BLACK", positionalDetails.black]] as const).map(([label, side]) => <div className="positional-detail-side" key={label}>
+                  <b>{label}</b>
+                  <span>BISHOP PAIR <strong>{side.bishopPair ? "YES" : "NO"}</strong></span>
+                  <span>BAD BISHOP CANDIDATES <strong>{side.badBishopCandidates.join(", ") || "—"}</strong></span>
+                  <span>CENTRAL SPACE <strong>{side.spaceSquares} squares</strong></span>
+                  <span>ADVANCED CENTRAL PAWNS <strong>{side.advancedCentralPawns.join(", ") || "—"}</strong></span>
+                  <span>DEFENDED PIECES <strong>{side.defendedPieces.length}</strong></span>
+                  <span>KING FILE EXPOSURE <strong>{side.exposedKingFiles.join(", ") || "—"}</strong></span>
+                  <span>KING-ZONE PRESSURE <strong>{side.kingZoneAttackers}</strong></span>
+                </div>)}
+              </div>
+              <div className="strategic-findings">{[...positionalDetails.white.notes.map(note => `White: ${note}`), ...positionalDetails.black.notes.map(note => `Black: ${note}`)].map((note, index) => <p key={index}>{note}</p>)}</div>
+              <p className="strategic-caveat">{positionalDetails.caveat}</p>
+            </div>
           </section>
           <section className="panel endgame-panel">
             <div className="panel-title"><span>ENDGAME INTELLIGENCE</span><span className="tag muted-tag">{endgameReport.phase.replaceAll("-", " ").toUpperCase()}</span></div>
