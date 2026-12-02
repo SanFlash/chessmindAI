@@ -14,7 +14,7 @@
 
 ## Project status
 
-The repository now contains an initial runnable Chromium MV3 extension scaffold: React/TypeScript popup and side-panel entry points, a legal-move chessboard powered by chess.js, FEN/PGN import and PGN export, local position persistence, and a typed UCI output parser. Stockfish WASM is **not yet bundled or connected**; the UI explicitly reports that engine analysis is unavailable. This is an early foundation build, not a completed chess-intelligence product.
+The repository now includes a Chromium MV3 extension with a React/TypeScript popup and side panel, chess.js legal-move board, FEN/PGN import and export, local persistence, and a Stockfish.js 19.0.1 lite single-threaded WASM integration. The build copies the pinned engine loader and matching WASM binary into the extension bundle. The dashboard can request depth-limited MultiPV analysis and display engine scores and legal SAN principal variations. This is an early engine-enabled build; opponent prediction, behavioral profiling, platform integrations and endgame/tablebase features remain unimplemented.
 
 ## Product vision
 
@@ -38,7 +38,7 @@ Supported workflows are analysis, study, training and post-game review. The exte
 | Area | Scope | Status |
 |---|---|---|
 | Board and rules | Legal moves, castling, en passant, queen promotion, FEN and PGN | Initial implementation |
-| Engine | UCI output parser implemented; Stockfish WASM, worker and Multi-PV pending | In progress |
+| Engine | Stockfish.js 19 lite single-threaded WASM, UCI worker and depth/MultiPV controls | Initial integration |
 | Position analysis | Candidate moves, evaluation and tactical signals | Planned |
 | Variation explorer | Legal branches and counter-analysis | Planned |
 | Opponent intelligence | Observable tendencies with evidence and confidence | Planned |
@@ -70,7 +70,7 @@ flowchart TD
 - Extension UI: React, TypeScript, Vite, Tailwind CSS and Framer Motion.
 - Browser integration: Chromium Manifest V3, service worker, content scripts and Side Panel API.
 - Chess rules: chess.js.
-- Engine: Stockfish WebAssembly through a dedicated worker and UCI adapter.
+- Engine: Stockfish.js 19.0.1 lite single-threaded WebAssembly through a dedicated worker and UCI adapter.
 - Backend: Python, FastAPI, Pydantic and SQLAlchemy.
 - Persistence: IndexedDB for browser-local records; SQLite for local backend use; PostgreSQL for optional hosted deployments.
 - Testing: Vitest or an equivalent TypeScript test runner, Pytest and Playwright.
