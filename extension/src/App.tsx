@@ -9,6 +9,7 @@ import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluati
 import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
 import { analyzeEndgame } from "./services/endgame-intelligence";
+import { probeSyzygyTablebase, TablebaseProbeError, type TablebaseResult } from "./services/syzygy-tablebase";
 import { buildVariationLines } from "./services/variation-explorer";
 import { explainPrincipalVariation, type ExplanationLanguage } from "./services/chess-explanations";
 import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel, type OpponentGame, type OpponentReport, type ResponsePrediction, type ResponseBacktest } from "./services/opponent-intelligence";
@@ -56,6 +57,9 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [engineError, setEngineError] = useState("");
   const [selectedVariationRank, setSelectedVariationRank] = useState(1);
   const [explanationLanguage, setExplanationLanguage] = useState<ExplanationLanguage>("en");
+  const [tablebaseState, setTablebaseState] = useState<"idle" | "loading" | "complete" | "error">("idle");
+  const [tablebaseResult, setTablebaseResult] = useState<TablebaseResult | null>(null);
+  const [tablebaseError, setTablebaseError] = useState("");
   const [depth, setDepth] = useState(15);
   const [multiPv, setMultiPv] = useState(3);
   const [reviewState, setReviewState] = useState<ReviewState>("idle");
@@ -87,6 +91,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [openingReviewRunning, setOpeningReviewRunning] = useState(false);
   const [openingReviewHistory, setOpeningReviewHistory] = useState<OpeningReviewRecord[]>([]);
   const openingReviewRequestRef = useRef(0);
+  const tablebaseRequestRef = useRef(0);
   const reviewRequestRef = useRef(0);
   const engineRef = useRef<StockfishEngine | null>(null);
   const analysisFenRef = useRef(game.fen());
@@ -180,6 +185,20 @@ export default function App({ compact = false }: { compact?: boolean }) {
     ? explainPrincipalVariation({ fen: analysisFenRef.current, pv: selectedVariation.uci, rank: selectedVariation.rank, depth: selectedVariation.depth, language: explanationLanguage, score: engineLines[selectedVariation.rank]?.score })
     : null, [selectedVariation, explanationLanguage, engineLines]);
   const endgameReport = useMemo(() => analyzeEndgame(game.fen()), [game, revision]);
+  const probeCurrentTablebase = useCallback(async () => {
+    const fen = game.fen();
+    const requestId = ++tablebaseRequestRef.current;
+    setTablebaseState("loading"); setTablebaseError(""); setTablebaseResult(null);
+    try {
+      const result = await probeSyzygyTablebase(fen);
+      if (requestId !== tablebaseRequestRef.current || game.fen() !== fen) return;
+      setTablebaseResult(result); setTablebaseState("complete");
+    } catch (error) {
+      if (requestId !== tablebaseRequestRef.current || game.fen() !== fen) return;
+      setTablebaseError(error instanceof TablebaseProbeError ? error.message : "Tablebase lookup failed.");
+      setTablebaseState("error");
+    }
+  }, [game]);
   const tacticalFindings = useMemo(() => {
     const lastMove = game.history({ verbose: true }).slice(-1)[0];
     return detectTactics(game.fen(), lastMove?.before);
@@ -933,7 +952,21 @@ export default function App({ compact = false }: { compact?: boolean }) {
             </div>
             {endgameReport.passedPawns.length > 0 && <div className="endgame-pawns">{endgameReport.passedPawns.map(pawn => <div key={pawn.square}><b>{pawn.square}</b><span>{pawn.color === "w" ? "White" : "Black"} passed pawn · {pawn.promotionMoves} advances to promotion · {pawn.pathClear ? "file clear" : "file blocked"}</span></div>)}</div>}
             {endgameReport.notes.map((note, index) => <p className="endgame-note" key={index}>{note}</p>)}
-            <div className="endgame-tablebase"><b>TABLEBASE: NOT CONNECTED</b><span>{endgameReport.tablebase.message}</span></div>
+            <div className="endgame-tablebase">
+              <div className="tablebase-toolbar"><div><b>SYZYGY TABLEBASE</b><span>Public Lichess tablebase · up to seven pieces</span></div><button className="small-action" onClick={probeCurrentTablebase} disabled={tablebaseState === "loading" || endgameReport.pieceCount > 7 || game.fen().split(" ")[2] !== "-"}>{tablebaseState === "loading" ? "Probing…" : "Probe position"}</button></div>
+              {endgameReport.pieceCount > 7 && <span>Unsupported: this position has {endgameReport.pieceCount} pieces; the probe limit is seven.</span>}
+              {game.fen().split(" ")[2] !== "-" && <span>Unavailable while castling rights remain.</span>}
+              {tablebaseState === "error" && <span className="tablebase-error">{tablebaseError}</span>}
+              {tablebaseState === "complete" && tablebaseResult && <div className="tablebase-result">
+                <div className="tablebase-outcome"><b>{tablebaseResult.outcome.toUpperCase()}</b><span>{tablebaseResult.category} · {tablebaseResult.dtz === null ? "DTZ unavailable" : `DTZ ${tablebaseResult.dtz}`}{tablebaseResult.preciseDtz !== null ? ` · precise ${tablebaseResult.preciseDtz}` : ""}</span></div>
+                {tablebaseResult.checkmate && <span>Checkmate position.</span>}
+                {tablebaseResult.stalemate && <span>Stalemate position.</span>}
+                {tablebaseResult.moves.length > 0 ? <div className="tablebase-moves"><small>PROVIDER-RANKED LEGAL MOVES</small>{tablebaseResult.moves.slice(0, 5).map((move, index) => <div key={move.uci}><b>{index + 1}. {move.san}</b><span>{move.outcome} · {move.category} · {move.dtz === null ? "DTZ —" : `DTZ ${move.dtz}`}{move.zeroing ? " · zeroing" : ""}</span></div>)}</div> : <span>No legal tablebase move data was returned.</span>}
+                <a href="https://lichess.org/api#tag/Tablebase" target="_blank" rel="noreferrer">Provider API documentation</a>
+              </div>}
+              {tablebaseState === "idle" && <span>{endgameReport.tablebase.message} Use Probe position to request an exact result from the external tablebase.</span>}
+              <span>Network lookup sends only this FEN. Results are for study/post-game review, not live-play assistance.</span>
+            </div>
           </section>
           <section className="panel tactical-panel">
             <div className="panel-title"><span>TACTICAL INTELLIGENCE</span><span className="tag muted-tag">{tacticalFindings.length} FINDINGS</span></div>
