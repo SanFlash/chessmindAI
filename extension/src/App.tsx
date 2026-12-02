@@ -1,11 +1,33 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { Activity, ArrowDownUp, Download, RotateCcw, Upload, ShieldCheck, BrainCircuit } from "lucide-react";
 import { ChessBoard } from "./components/ChessBoard";
 import { loadAnalysis, saveAnalysis } from "./services/storage";
+import { StockfishEngine } from "./services/stockfish";
+import type { UciInfo } from "./services/uci";
 import "./styles.css";
 
 type Mode = "study" | "post-game";
+type EngineState = "idle" | "loading" | "analyzing" | "complete" | "error";
+
+function scoreText(info: UciInfo | undefined): string {
+  if (!info?.score) return "—";
+  if (info.score.kind === "mate") return (info.score.value > 0 ? "+" : "") + "#" + info.score.value;
+  const score = info.score.value / 100;
+  return (score > 0 ? "+" : "") + score.toFixed(2);
+}
+
+function pvToSan(fen: string, pv: string[]): string {
+  const position = new Chess(fen);
+  const san: string[] = [];
+  for (const uci of pv) {
+    try {
+      const move = position.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+      san.push(move.san);
+    } catch { break; }
+  }
+  return san.join(" ");
+}
 
 export default function App({ compact = false }: { compact?: boolean }) {
   const [game, setGame] = useState(() => new Chess());
@@ -16,12 +38,37 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [mode, setMode] = useState<Mode>("study");
   const [showImport, setShowImport] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [engineState, setEngineState] = useState<EngineState>("idle");
+  const [engineLines, setEngineLines] = useState<Record<number, UciInfo>>({});
+  const [engineBestMove, setEngineBestMove] = useState("—");
+  const [engineError, setEngineError] = useState("");
+  const [depth, setDepth] = useState(15);
+  const [multiPv, setMultiPv] = useState(3);
+  const engineRef = useRef<StockfishEngine | null>(null);
+  const analysisFenRef = useRef(game.fen());
 
   const refresh = useCallback((next: Chess) => {
     setGame(next);
     setRevision((value) => value + 1);
     setNotice(next.isCheckmate() ? "Checkmate" : next.isDraw() ? "Draw position" : next.isCheck() ? "Check" : "Position updated");
   }, []);
+
+  useEffect(() => {
+    const workerUrl = typeof chrome !== "undefined" && chrome.runtime?.getURL
+      ? chrome.runtime.getURL("engine/stockfish.js")
+      : new URL("/engine/stockfish.js", window.location.origin).toString();
+    engineRef.current = new StockfishEngine(workerUrl);
+    return () => { engineRef.current?.dispose(); engineRef.current = null; };
+  }, []);
+
+  useEffect(() => {
+    if (engineState === "analyzing") {
+      engineRef.current?.stop().catch(() => undefined);
+      setEngineState("idle");
+    }
+    setEngineLines({});
+    setEngineBestMove("—");
+  }, [game.fen()]);
 
   useEffect(() => {
     let active = true;
@@ -111,6 +158,35 @@ export default function App({ compact = false }: { compact?: boolean }) {
     URL.revokeObjectURL(url);
   };
 
+  const runAnalysis = async () => {
+    if (engineState === "analyzing") {
+      await engineRef.current?.stop();
+      setEngineState("complete");
+      setNotice("Engine analysis stopped");
+      return;
+    }
+    setEngineState("loading");
+    setEngineError("");
+    setEngineLines({});
+    setEngineBestMove("—");
+    const fen = game.fen();
+    analysisFenRef.current = fen;
+    try {
+      setNotice("Starting local Stockfish engine…");
+      setEngineState("analyzing");
+      const best = await engineRef.current!.analyze(fen, depth, multiPv, (info) => {
+        setEngineLines((current) => ({ ...current, [info.multipv ?? 1]: info }));
+      }, (message) => setEngineError(message));
+      setEngineBestMove(best);
+      setEngineState("complete");
+      setNotice("Stockfish analysis complete");
+    } catch (error) {
+      setEngineState("error");
+      setEngineError(error instanceof Error ? error.message : String(error));
+      setNotice("Stockfish engine error");
+    }
+  };
+
   const openSidePanel = () => {
     if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
       chrome.windows.getCurrent((windowInfo) => {
@@ -157,7 +233,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
         <aside className="insight-column">
           <section className="panel position-panel">
             <div className="panel-title"><span>POSITION OVERVIEW</span><span className="live-dot">● READY</span></div>
-            <div className="eval-placeholder"><div className="eval-score">—</div><div><b>Engine not connected</b><p>Real Stockfish analysis will appear here once the engine worker is integrated.</p></div></div>
+            <div className="eval-placeholder"><div className="eval-score">{scoreText(engineLines[1])}</div><div><b>{engineState === "analyzing" ? "Stockfish calculating…" : engineState === "complete" ? "Stockfish analysis" : engineState === "error" ? "Engine error" : "Stockfish ready to start"}</b><p>{engineError || (engineBestMove !== "—" ? `Best move: ${engineBestMove}` : "Local Stockfish WASM · Lite single-threaded build")}</p></div></div>
             <div className="stat-grid"><div><small>MOVE</small><b>{Math.floor(history.length / 2) + 1}</b></div><div><small>TURN</small><b>{game.turn() === "w" ? "White" : "Black"}</b></div><div><small>STATUS</small><b>{game.isCheckmate() ? "Mate" : game.isDraw() ? "Draw" : game.isCheck() ? "Check" : "Active"}</b></div></div>
           </section>
 
@@ -169,8 +245,9 @@ export default function App({ compact = false }: { compact?: boolean }) {
           </section>
 
           <section className="panel">
-            <div className="panel-title"><span>TACTICAL & STRATEGIC INSIGHTS</span><span className="tag muted-tag">PENDING ENGINE</span></div>
-            <div className="empty-state"><Activity size={22}/><b>Analysis engine pending</b><span>Connect Stockfish to calculate candidate moves, threats and legal variations.</span></div>
+            <div className="panel-title"><span>STOCKFISH ANALYSIS</span><span className={`tag ${engineState === "error" ? "danger-tag" : "muted-tag"}`}>{engineState.toUpperCase()}</span></div>
+            <div className="engine-controls"><label>Depth<select value={depth} onChange={(event) => setDepth(Number(event.target.value))} disabled={engineState === "analyzing"}><option value={10}>10</option><option value={12}>12</option><option value={15}>15</option><option value={18}>18</option><option value={20}>20</option><option value={22}>22</option></select></label><label>Lines<select value={multiPv} onChange={(event) => setMultiPv(Number(event.target.value))} disabled={engineState === "analyzing"}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option><option value={5}>5</option></select></label><button className="small-action analyze-button" onClick={runAnalysis}>{engineState === "analyzing" ? "Stop analysis" : "Analyze position"}</button></div>
+            {Object.keys(engineLines).length ? <div className="candidate-list">{Object.entries(engineLines).sort(([a],[b]) => Number(a)-Number(b)).map(([index, info]) => <div className="candidate" key={index}><div className="candidate-head"><b>#{index}</b><strong>{scoreText(info)}</strong><span>DEPTH {info.depth ?? "—"}</span></div><div className="candidate-pv">{pvToSan(analysisFenRef.current, info.pv) || "Waiting for principal variation…"}</div></div>)}</div> : <div className="empty-state"><Activity size={22}/><b>{engineState === "error" ? "Engine unavailable" : "Ready for calculation"}</b><span>Run local Stockfish to calculate candidate moves and principal variations.</span></div>}
           </section>
 
           <section className="panel import-panel">
@@ -180,7 +257,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
           </section>
         </aside>
       </div>
-      <footer className="statusbar"><span><i/> {notice}</span><span>CHESSMIND AI · FOUNDATION BUILD 0.1.0</span></footer>
+      <footer className="statusbar"><span><i/> {notice}</span><span>CHESSMIND AI · ENGINE BUILD 0.2.0</span></footer>
     </main>
   );
 }
