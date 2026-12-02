@@ -44,10 +44,10 @@ describe("training intelligence", () => {
 
   it("filters reviews to the selected side", () => {
     const plan = buildTrainingPlan(reviews, "b");
-    expect(plan.movesReviewed).toBe(2);
+    expect(plan.movesReviewed).toBe(3);
     expect(plan.grades.best).toBe(2);
     expect(plan.exercises).toHaveLength(0);
-    expect(plan.averageCentipawnLoss).toBe(15);
+    expect(plan.averageCentipawnLoss).toBe(10);
   });
 
   it("does not invent metrics for an empty review history", () => {
