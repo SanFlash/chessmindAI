@@ -141,3 +141,32 @@ export async function loadTrainingSchedule(): Promise<import("./training-schedul
   const raw = localStorage.getItem(TRAINING_SCHEDULE_KEY);
   return raw ? JSON.parse(raw) as import("./training-scheduler").TrainingScheduleProgress : { byExercise: {} };
 }
+
+
+const STRATEGIC_DECISIONS_KEY = "chessmind.strategic-decisions.v1";
+const MAX_SAVED_STRATEGIC_DECISIONS = 500;
+
+export async function saveStrategicDecisions(records: import("./strategic-learning").StrategicDecisionRecord[]): Promise<void> {
+  const bounded = records.slice(-MAX_SAVED_STRATEGIC_DECISIONS);
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    await chrome.storage.local.set({ [STRATEGIC_DECISIONS_KEY]: bounded });
+    return;
+  }
+  localStorage.setItem(STRATEGIC_DECISIONS_KEY, JSON.stringify(bounded));
+}
+
+export async function loadStrategicDecisions(): Promise<import("./strategic-learning").StrategicDecisionRecord[]> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    const result = await chrome.storage.local.get(STRATEGIC_DECISIONS_KEY);
+    const records = result[STRATEGIC_DECISIONS_KEY];
+    return Array.isArray(records) ? records as import("./strategic-learning").StrategicDecisionRecord[] : [];
+  }
+  const raw = localStorage.getItem(STRATEGIC_DECISIONS_KEY);
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed as import("./strategic-learning").StrategicDecisionRecord[] : [];
+  } catch {
+    return [];
+  }
+}
