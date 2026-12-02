@@ -7,6 +7,7 @@ import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
 import { classifyMove, type MoveReview } from "./services/game-review";
+import { detectTactics } from "./services/tactical-analysis";
 import "./styles.css";
 
 type Mode = "study" | "post-game";
@@ -108,6 +109,10 @@ export default function App({ compact = false }: { compact?: boolean }) {
   }, [game, revision]);
 
   const history = useMemo(() => game.history(), [game, revision]);
+  const tacticalFindings = useMemo(() => {
+    const lastMove = game.history({ verbose: true }).slice(-1)[0];
+    return detectTactics(game.fen(), lastMove?.before);
+  }, [game, revision]);
   const movePairs = useMemo(() => {
     const pairs: string[][] = [];
     for (let i = 0; i < history.length; i += 2) pairs.push([history[i], history[i + 1] ?? ""]);
@@ -373,6 +378,15 @@ export default function App({ compact = false }: { compact?: boolean }) {
             {reviewState === "cancelled" && <p className="muted">Review cancelled because the board position changed.</p>}
           </section>
 
+          <section className="panel tactical-panel">
+            <div className="panel-title"><span>TACTICAL INTELLIGENCE</span><span className="tag muted-tag">{tacticalFindings.length} FINDINGS</span></div>
+            <p className="muted">Board-pattern candidates based on legal position state and attack maps. These are prompts for verification, not claims of forced wins.</p>
+            {tacticalFindings.length ? <div className="tactical-list">{tacticalFindings.map((finding) => <div className="tactical-row" key={finding.id}>
+              <div className="tactical-row-head"><b>{finding.motif.replaceAll("-", " ").toUpperCase()}</b><span>{finding.color === "w" ? "WHITE" : "BLACK"}</span></div>
+              <div className="tactical-squares">Piece {finding.attacker} → {finding.targets.join(", ")}</div>
+              <p>{finding.explanation}</p>
+            </div>)}</div> : <div className="empty-state"><Activity size={19}/><b>No tactical candidates detected</b><span>Try a different position or make another move.</span></div>}
+          </section>
           <section className="panel import-panel">
             <div className="panel-title"><span>POSITION TOOLS</span><button className="text-button" onClick={() => setShowImport((value) => !value)}><Upload size={14}/> Import</button></div>
             {showImport && <div className="import-fields"><label>FEN position<input value={fenInput} onChange={(event) => setFenInput(event.target.value)} placeholder="Paste FEN notation"/></label><button className="small-action" onClick={importFen}>Load FEN</button><label>PGN game<textarea value={pgnInput} onChange={(event) => setPgnInput(event.target.value)} placeholder="Paste PGN moves..."/></label><button className="small-action" onClick={importPgn}>Load PGN</button></div>}
