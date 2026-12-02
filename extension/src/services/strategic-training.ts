@@ -54,11 +54,11 @@ export function buildStrategicExercises(records: StrategicDecisionRecord[]): Str
 
   return [...groups.entries()].flatMap(([key, rows]) => {
     if (rows.length < 2) return [];
-    let position: Chess;
-    try { position = new Chess(rows[0].rootFen); } catch { return []; }
+    try { new Chess(rows[0].rootFen); } catch { return []; }
     const choices: StrategicTrainingChoice[] = [];
     for (const row of rows) {
       try {
+        const position = new Chess(rows[0].rootFen);
         const move = position.move({
           from: row.moveUci.slice(0, 2) as Square,
           to: row.moveUci.slice(2, 4) as Square,
