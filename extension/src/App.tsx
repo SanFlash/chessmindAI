@@ -92,6 +92,8 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [openingReviewHistory, setOpeningReviewHistory] = useState<OpeningReviewRecord[]>([]);
   const openingReviewRequestRef = useRef(0);
   const tablebaseRequestRef = useRef(0);
+  const currentFenRef = useRef(game.fen());
+  currentFenRef.current = game.fen();
   const reviewRequestRef = useRef(0);
   const engineRef = useRef<StockfishEngine | null>(null);
   const analysisFenRef = useRef(game.fen());
@@ -113,6 +115,10 @@ export default function App({ compact = false }: { compact?: boolean }) {
   }, []);
 
   useEffect(() => {
+    tablebaseRequestRef.current += 1;
+    setTablebaseState("idle");
+    setTablebaseResult(null);
+    setTablebaseError("");
     reviewRequestRef.current += 1;
     if (reviewState === "running") {
       engineRef.current?.stop().catch(() => undefined);
@@ -191,10 +197,10 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setTablebaseState("loading"); setTablebaseError(""); setTablebaseResult(null);
     try {
       const result = await probeSyzygyTablebase(fen);
-      if (requestId !== tablebaseRequestRef.current || game.fen() !== fen) return;
+      if (requestId !== tablebaseRequestRef.current || currentFenRef.current !== fen) return;
       setTablebaseResult(result); setTablebaseState("complete");
     } catch (error) {
-      if (requestId !== tablebaseRequestRef.current || game.fen() !== fen) return;
+      if (requestId !== tablebaseRequestRef.current || currentFenRef.current !== fen) return;
       setTablebaseError(error instanceof TablebaseProbeError ? error.message : "Tablebase lookup failed.");
       setTablebaseState("error");
     }
