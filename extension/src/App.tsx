@@ -222,7 +222,9 @@ export default function App({ compact = false }: { compact?: boolean }) {
 
     const requestId = ++reviewRequestRef.current;
     const sourceFen = game.fen();
-    const replay = new Chess();
+    const startingFen = moves[0].before;
+    const startingMoveNumber = Number(startingFen.split(/\s+/)[5] ?? 1);
+    const replay = new Chess(startingFen);
     const rows: MoveReview[] = [];
     setReviewRows([]);
     setReviewProgress(0);
@@ -252,7 +254,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
 
         const row = classifyMove({
           ply: index + 1,
-          moveNumber: Math.floor(index / 2) + 1,
+          moveNumber: startingMoveNumber + Math.floor(index / 2),
           color: move.color,
           san: applied.san,
           before: previousScore,
