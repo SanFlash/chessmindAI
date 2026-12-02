@@ -4,7 +4,7 @@ import { Activity, ArrowDownUp, Download, RotateCcw, Upload, ShieldCheck, BrainC
 import { ChessBoard } from "./components/ChessBoard";
 import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
-import type { UciInfo } from "./services/uci";
+import type { UciInfo, UciScore } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
 import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
@@ -287,7 +287,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setReviewState("running");
     setNotice("Reviewing game with Stockfish…");
 
-    const evaluate = async (fen: string): Promise<{ score: ReturnType<typeof scoreFromWhitePerspective>; bestMoveSan: string | null }> => {
+    const evaluate = async (fen: string): Promise<{ score: UciScore | undefined; bestMoveSan: string | null }> => {
       let latest: UciInfo | undefined;
       await engineRef.current!.analyze(fen, Math.min(depth, 12), 1, (info) => {
         if (!latest || (info.depth ?? 0) >= (latest.depth ?? 0)) latest = info;
