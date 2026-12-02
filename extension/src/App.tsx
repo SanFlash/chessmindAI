@@ -9,7 +9,7 @@ import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluati
 import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
 import { buildVariationLines } from "./services/variation-explorer";
-import { parsePgnCorpus, type OpponentReport } from "./services/opponent-intelligence";
+import { parsePgnCorpus, predictObservedResponses, type OpponentGame, type OpponentReport, type ResponsePrediction } from "./services/opponent-intelligence";
 import "./styles.css";
 
 type Mode = "study" | "post-game";
@@ -52,7 +52,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [reviewRows, setReviewRows] = useState<MoveReview[]>([]);
   const [reviewProgress, setReviewProgress] = useState(0);
   const [opponentPgn, setOpponentPgn] = useState("");
-  const [opponentReports, setOpponentReports] = useState<OpponentReport[]>([]);
+  const [opponentReports, setOpponentReports] = useState<OpponentReport[]>([]);\n  const [opponentGames, setOpponentGames] = useState<OpponentGame[]>([]);\n  const [responsePrediction, setResponsePrediction] = useState<ResponsePrediction | null>(null);
   const [opponentSkipped, setOpponentSkipped] = useState(0);
   const [selectedOpponent, setSelectedOpponent] = useState("");
   const reviewRequestRef = useRef(0);
@@ -197,7 +197,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   };
 
   const clearOpponentCorpus = () => {
-    setOpponentPgn(""); setOpponentReports([]); setOpponentSkipped(0); setSelectedOpponent("");
+    setOpponentPgn(""); setOpponentReports([]); setOpponentGames([]); setResponsePrediction(null); setOpponentSkipped(0); setSelectedOpponent("");
     saveOpponentCorpus("").catch(() => undefined); setNotice("Local opponent corpus cleared");
   };
   const exportPgn = () => {
@@ -405,6 +405,17 @@ export default function App({ compact = false }: { compact?: boolean }) {
                     <div><small>AS BLACK</small>{report.firstMoves.black.length ? report.firstMoves.black.map((item) => <span key={item.move}>{item.move} <b>{item.percentage}%</b></span>) : <em>No data</em>}</div>
                   </div>
                   <p className="muted">Game dates: {report.dateRange.from ?? "unknown"} – {report.dateRange.to ?? "unknown"}</p>
+                  <div className="opponent-subtitle">POSITION-SPECIFIC RESPONSE HISTORY</div>
+                  <p className="muted">Finds moves this player actually made from the exact current position in your imported PGNs. Historical frequencies are not predictions.</p>
+                  <button className="small-action" onClick={() => setResponsePrediction(predictObservedResponses(opponentGames, report.player, game.fen()))}>Check current position</button>
+                  {responsePrediction && <div className="response-prediction">
+                    <div className="response-summary">{responsePrediction.observations} matching observation(s) · {responsePrediction.player}</div>
+                    <p className="muted">{responsePrediction.message}</p>
+                    {responsePrediction.candidates.length ? responsePrediction.candidates.map((candidate) => <div className="opponent-tendency" key={candidate.uci}>
+                      <span><b>{candidate.san}</b> · {candidate.games} game(s) · {candidate.sampleSize === "single" ? "single example" : candidate.sampleSize === "limited" ? "limited sample" : "repeated observation"}</span>
+                      <b>{candidate.percentage}% observed</b>
+                    </div>) : <p className="muted">No move recorded for this player from the current position in the supplied corpus.</p>}
+                  </div>}
                 </div>;
               })()}
             </> : <div className="empty-state"><Activity size={19}/><b>No opponent corpus analyzed</b><span>Supply PGN exports to generate descriptive player profiles.</span></div>}
