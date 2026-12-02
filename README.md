@@ -14,7 +14,7 @@
 
 ## Project status
 
-This repository is being initialized from the CHESSMIND AI product specification. The initial commit establishes the project boundaries, architecture, development workflow, security expectations, and fair-play policy. It is **not** a completed chess extension. Features are marked as planned until implemented and tested.
+The repository now contains an initial runnable Chromium MV3 extension scaffold: React/TypeScript popup and side-panel entry points, a legal-move chessboard powered by chess.js, FEN/PGN import and PGN export, local position persistence, and a typed UCI output parser. Stockfish WASM is **not yet bundled or connected**; the UI explicitly reports that engine analysis is unavailable. This is an early foundation build, not a completed chess-intelligence product.
 
 ## Product vision
 
@@ -37,8 +37,8 @@ Supported workflows are analysis, study, training and post-game review. The exte
 
 | Area | Scope | Status |
 |---|---|---|
-| Board and rules | Legal moves, castling, en passant, promotion, FEN and PGN | Planned |
-| Engine | Stockfish WASM, UCI, depth controls and Multi-PV | Planned |
+| Board and rules | Legal moves, castling, en passant, queen promotion, FEN and PGN | Initial implementation |
+| Engine | UCI output parser implemented; Stockfish WASM, worker and Multi-PV pending | In progress |
 | Position analysis | Candidate moves, evaluation and tactical signals | Planned |
 | Variation explorer | Legal branches and counter-analysis | Planned |
 | Opponent intelligence | Observable tendencies with evidence and confidence | Planned |
