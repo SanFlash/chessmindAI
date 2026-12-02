@@ -7,7 +7,7 @@ const reviews: TrainingReviewRecord[] = [
     moves: [
       { ply: 1, moveNumber: 1, color: "w", actualMoveSan: "e4", bestMoveSan: "d4", fen: "start-fen", grade: "mistake", centipawnLoss: 130 },
       { ply: 2, moveNumber: 1, color: "b", actualMoveSan: "e5", bestMoveSan: "e5", fen: "reply-fen", grade: "best", centipawnLoss: 0 },
-      { ply: 3, moveNumber: 2, color: "w", actualMoveSan: "Nf3", bestMoveSan: "Bc4", fen: "mid-fen", grade: "blunder", centipawnLoss: 240 },
+      { ply: 3, moveNumber: 2, color: "w", actualMoveSan: "Nf3", bestMoveSan: "Bc4", engineLineSan: ["Bc4", "Nf6", "Nc3", "Bb4", "Nf3"], fen: "mid-fen", grade: "blunder", centipawnLoss: 240 },
       { ply: 4, moveNumber: 2, color: "b", actualMoveSan: "Nc6", bestMoveSan: "Nc6", fen: "reply2-fen", grade: "good", centipawnLoss: 30 }
     ]
   },
@@ -40,6 +40,7 @@ describe("training intelligence", () => {
     expect(plan.recommendations.some((item) => item.id === "phase-opening")).toBe(true);
     expect(plan.exercises[0].id).toBe("g1:3");
     expect(plan.exercises[0].engineMoveSan).toBe("Bc4");
+    expect(plan.exercises[0].engineLineSan).toEqual(["Bc4", "Nf6", "Nc3", "Bb4", "Nf3"]);
   });
 
   it("filters reviews to the selected side", () => {
