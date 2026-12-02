@@ -28,7 +28,6 @@ export interface StrategicReport {
 }
 
 const FILES = "abcdefgh";
-const pieceTypes: PieceSymbol[] = ["p", "n", "b", "r", "q", "k"];
 const colorName = (color: Color) => color === "w" ? "White" : "Black";
 const rankOf = (square: Square) => Number(square[1]);
 const fileOf = (square: Square) => FILES.indexOf(square[0]);
@@ -71,7 +70,6 @@ function sideReport(game: Chess, color: Color, ownPawns: Square[], enemyPawns: S
   const enemy = enemyOf(color);
   const board = game.board().flat().filter((piece): piece is NonNullable<typeof piece> => piece !== null);
   const ownPieces = board.filter(piece => piece.color === color);
-  const enemyPieces = board.filter(piece => piece.color === enemy);
   const structure = pawnStructure(ownPawns, enemyPawns, color);
   const ownPawnControl = new Set<Square>();
   for (const pawn of ownPawns) {
