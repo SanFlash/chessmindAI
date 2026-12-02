@@ -12,6 +12,7 @@ import { analyzeEndgame } from "./services/endgame-intelligence";
 import { analyzeStrategicPosition } from "./services/strategic-intelligence";
 import { analyzePositionalDetails } from "./services/positional-details";
 import { analyzeStrategicPlanning } from "./services/strategic-planning";
+import { collectStrategicCandidates, compareStrategicCandidates, type StrategicComparisonReport } from "./services/strategic-comparison";
 import { probeSyzygyTablebase, TablebaseProbeError, type TablebaseResult } from "./services/syzygy-tablebase";
 import { buildVariationLines } from "./services/variation-explorer";
 import { explainPrincipalVariation, type ExplanationLanguage } from "./services/chess-explanations";
@@ -58,6 +59,9 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [engineLines, setEngineLines] = useState<Record<number, UciInfo>>({});
   const [engineBestMove, setEngineBestMove] = useState("—");
   const [engineError, setEngineError] = useState("");
+  const [strategicComparisonState, setStrategicComparisonState] = useState<"idle" | "running" | "complete" | "error">("idle");
+  const [strategicComparisonReport, setStrategicComparisonReport] = useState<StrategicComparisonReport | null>(null);
+  const [strategicComparisonError, setStrategicComparisonError] = useState("");
   const [selectedVariationRank, setSelectedVariationRank] = useState(1);
   const [explanationLanguage, setExplanationLanguage] = useState<ExplanationLanguage>("en");
   const [tablebaseState, setTablebaseState] = useState<"idle" | "loading" | "complete" | "error">("idle");
@@ -94,6 +98,8 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [openingReviewRunning, setOpeningReviewRunning] = useState(false);
   const [openingReviewHistory, setOpeningReviewHistory] = useState<OpeningReviewRecord[]>([]);
   const openingReviewRequestRef = useRef(0);
+  const strategicComparisonRequestRef = useRef(0);
+  const strategicComparisonRunningRef = useRef(false);
   const tablebaseRequestRef = useRef(0);
   const currentFenRef = useRef(game.fen());
   currentFenRef.current = game.fen();
@@ -118,6 +124,14 @@ export default function App({ compact = false }: { compact?: boolean }) {
   }, []);
 
   useEffect(() => {
+    strategicComparisonRequestRef.current += 1;
+    if (strategicComparisonRunningRef.current) {
+      strategicComparisonRunningRef.current = false;
+      engineRef.current?.stop().catch(() => undefined);
+      setStrategicComparisonState("idle");
+    }
+    setStrategicComparisonReport(null);
+    setStrategicComparisonError("");
     tablebaseRequestRef.current += 1;
     setTablebaseState("idle");
     setTablebaseResult(null);
@@ -527,6 +541,61 @@ export default function App({ compact = false }: { compact?: boolean }) {
       setEngineState("error");
       setEngineError(error instanceof Error ? error.message : String(error));
       setNotice("Stockfish engine error");
+    }
+  };
+
+  const validateStrategicCandidates = async () => {
+    if (strategicComparisonState === "running") {
+      strategicComparisonRequestRef.current += 1;
+      strategicComparisonRunningRef.current = false;
+      await engineRef.current?.stop();
+      setStrategicComparisonState("idle");
+      setNotice("Strategic candidate comparison cancelled");
+      return;
+    }
+    if (reviewState === "running" || engineState === "analyzing" || engineState === "loading" || openingReviewRunning) {
+      setNotice("Finish the current Stockfish task before comparing strategic candidates");
+      return;
+    }
+    if (!engineRef.current) {
+      setStrategicComparisonState("error");
+      setStrategicComparisonError("Stockfish engine is not ready");
+      return;
+    }
+    const fen = game.fen();
+    const candidates = collectStrategicCandidates(fen, 5);
+    if (!candidates.length) {
+      setStrategicComparisonState("error");
+      setStrategicComparisonError("No legal strategic candidates were found in this position.");
+      return;
+    }
+    const requestId = ++strategicComparisonRequestRef.current;
+    const analysisDepth = Math.min(depth, 10);
+    strategicComparisonRunningRef.current = true;
+    setStrategicComparisonState("running");
+    setStrategicComparisonReport(null);
+    setStrategicComparisonError("");
+    setNotice("Comparing strategic candidates with Stockfish…");
+    const evaluate = async (positionFen: string, requestedDepth: number): Promise<UciScore | undefined> => {
+      let latest: UciInfo | undefined;
+      await engineRef.current!.analyze(positionFen, requestedDepth, 1, (info) => {
+        if (!latest || (info.depth ?? 0) >= (latest.depth ?? 0)) latest = info;
+      });
+      return latest?.score;
+    };
+    try {
+      const report = await compareStrategicCandidates(fen, candidates, analysisDepth, evaluate);
+      if (strategicComparisonRequestRef.current !== requestId || game.fen() !== fen) return;
+      setStrategicComparisonReport(report);
+      setStrategicComparisonState("complete");
+      setNotice("Strategic candidate comparison complete");
+    } catch (error) {
+      if (strategicComparisonRequestRef.current !== requestId) return;
+      setStrategicComparisonState("error");
+      setStrategicComparisonError(error instanceof Error ? error.message : String(error));
+      setNotice("Strategic candidate comparison failed");
+    } finally {
+      if (strategicComparisonRequestRef.current === requestId) strategicComparisonRunningRef.current = false;
     }
   };
 
@@ -1000,6 +1069,25 @@ export default function App({ compact = false }: { compact?: boolean }) {
                   <div className="planning-prompts">{side.plans.map((plan, index) => <p key={index}>{plan}</p>)}</div>
                   <div className="planning-exercise"><small>STUDY QUESTION</small><p>{explanationLanguage === "hi" ? side.studyPromptHi : side.studyPrompt}</p></div>
                 </div>)}
+              </div>
+              <div className="strategic-validation">
+                <div className="validation-toolbar">
+                  <div><b>ENGINE VALIDATION</b><span>Compare up to five legal candidates against the root position · depth capped at 10</span></div>
+                  <button className="small-action" onClick={validateStrategicCandidates} disabled={strategicComparisonState === "running" ? false : reviewState === "running" || engineState === "analyzing" || engineState === "loading" || openingReviewRunning}>
+                    {strategicComparisonState === "running" ? "Cancel comparison" : "Validate candidates"}
+                  </button>
+                </div>
+                {strategicComparisonState === "running" && <p className="strategic-validation-status">Stockfish is evaluating the root position and each candidate in sequence. This may take a little time.</p>}
+                {strategicComparisonState === "error" && <p className="strategic-validation-error">{strategicComparisonError}</p>}
+                {strategicComparisonState === "complete" && strategicComparisonReport && <>
+                  <div className="validation-root"><span>ROOT EVALUATION</span><b>{strategicComparisonReport.rootScore ? strategicComparisonReport.rootScore.kind === "mate" ? `M${strategicComparisonReport.rootScore.value}` : `${strategicComparisonReport.rootScore.value >= 0 ? "+" : ""}${(strategicComparisonReport.rootScore.value / 100).toFixed(2)}` : "—"}</b><small>White perspective · depth {strategicComparisonReport.depth}</small></div>
+                  <div className="validation-results">{strategicComparisonReport.comparisons.map((item) => <div className="validation-row" key={item.candidate.uci}>
+                    <div><b>{item.candidate.san}</b><span>{item.candidate.category.replaceAll("-", " ")}</span></div>
+                    <strong className={item.verdict}>{item.verdict.replaceAll("-", " ").toUpperCase()}</strong>
+                    <small>{item.moverDeltaCp === null ? item.verdict === "mate-signal" ? "Mate score changed" : "Score unavailable" : `${item.moverDeltaCp > 0 ? "+" : ""}${(item.moverDeltaCp / 100).toFixed(2)} pawns for mover`}</small>
+                  </div>)}</div>
+                  <p className="strategic-caveat">{strategicComparisonReport.caveat}</p>
+                </>}
               </div>
               <p className="strategic-caveat">{strategicPlanning.caveat}</p>
             </div>
