@@ -323,3 +323,87 @@
   font-size: 8px;
   line-height: 1.5;
 }
+
+
+/* Phase 17 — engine-grounded bilingual explanation panel */
+.explanation-panel {
+  border-color: #3b4654;
+  background: linear-gradient(145deg, #141a22, #11151c);
+}
+.explanation-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.explanation-toolbar p {
+  margin: 0 0 10px;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.explanation-toolbar select {
+  flex: 0 0 auto;
+  max-width: 105px;
+}
+.explanation-move {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  padding: 9px;
+  border: 1px solid #3c4859;
+  border-radius: 7px;
+  background: #1b2532;
+}
+.explanation-move b {
+  color: #e5d39a;
+  font: 22px Georgia, serif;
+}
+.explanation-move span {
+  color: #9cabbc;
+  font-size: 8px;
+}
+.explanation-summary {
+  margin: 10px 0;
+  color: #e1e7ef;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.explanation-facts {
+  display: grid;
+  gap: 6px;
+  margin: 9px 0 12px;
+}
+.explanation-facts > div {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 8px;
+  padding: 8px;
+  border-left: 2px solid #7187a5;
+  background: #1a222d;
+}
+.explanation-facts span {
+  color: #a9b9ce;
+  font-size: 8px;
+  font-weight: 700;
+}
+.explanation-facts p {
+  margin: 0;
+  color: #cbd5e2;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.explanation-continuation {
+  padding: 9px;
+  border-radius: 6px;
+  background: #0d1219;
+  color: #d8dfeb;
+  font: 11px/1.6 Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+.explanation-caveat {
+  margin: 8px 0 0;
+  color: #8996a7;
+  font-size: 8px;
+  line-height: 1.55;
+}
