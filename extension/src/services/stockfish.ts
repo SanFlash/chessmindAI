@@ -9,7 +9,7 @@ export class StockfishEngine {
   private waiters = new Map<string, { resolve: () => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private activeResolve: ((bestMove: string) => void) | null = null;
   private activeReject: ((error: Error) => void) | null = null;
-  private activeTimer: number | null = null;
+  private activeTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private onInfo: EngineListener | null = null;
   private onError: ((message: string) => void) | null = null;
 
@@ -45,7 +45,7 @@ export class StockfishEngine {
     }
     if (line.startsWith("bestmove ")) {
       const best = parseUciBestMove(line);
-      if (this.activeTimer !== null) window.clearTimeout(this.activeTimer);
+      if (this.activeTimer !== null) globalThis.clearTimeout(this.activeTimer);
       this.activeTimer = null;
       const resolve = this.activeResolve;
       this.activeResolve = null;
@@ -92,7 +92,7 @@ export class StockfishEngine {
       };
     });
     this.send("stop");
-    await Promise.race([finished, new Promise<void>((resolve) => window.setTimeout(resolve, 2500))]);
+    await Promise.race([finished, new Promise<void>((resolve) => globalThis.setTimeout(resolve, 2500))]);
   }
 
   async analyze(
