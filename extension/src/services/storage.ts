@@ -121,3 +121,23 @@ export async function loadOpeningReviews(): Promise<import("./opening-performanc
   const raw = localStorage.getItem(OPENING_REVIEWS_KEY);
   return raw ? JSON.parse(raw) as import("./opening-performance").OpeningReviewRecord[] : [];
 }
+
+
+const TRAINING_SCHEDULE_KEY = "chessmind.training-schedule.v1";
+
+export async function saveTrainingSchedule(progress: import("./training-scheduler").TrainingScheduleProgress): Promise<void> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    await chrome.storage.local.set({ [TRAINING_SCHEDULE_KEY]: progress });
+    return;
+  }
+  localStorage.setItem(TRAINING_SCHEDULE_KEY, JSON.stringify(progress));
+}
+
+export async function loadTrainingSchedule(): Promise<import("./training-scheduler").TrainingScheduleProgress> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    const result = await chrome.storage.local.get(TRAINING_SCHEDULE_KEY);
+    return (result[TRAINING_SCHEDULE_KEY] as import("./training-scheduler").TrainingScheduleProgress | undefined) ?? { byExercise: {} };
+  }
+  const raw = localStorage.getItem(TRAINING_SCHEDULE_KEY);
+  return raw ? JSON.parse(raw) as import("./training-scheduler").TrainingScheduleProgress : { byExercise: {} };
+}
