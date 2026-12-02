@@ -9,6 +9,7 @@ import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluati
 import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
 import { buildVariationLines } from "./services/variation-explorer";
+import { explainPrincipalVariation, type ExplanationLanguage } from "./services/chess-explanations";
 import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel, type OpponentGame, type OpponentReport, type ResponsePrediction, type ResponseBacktest } from "./services/opponent-intelligence";
 import { buildTrainingPlan, type TrainingPerspective, type TrainingReviewRecord, type TrainingReviewMove, type TrainingExercise } from "./services/training-intelligence";
 import { buildOpeningInsights, type OpeningLine } from "./services/opening-intelligence";
@@ -53,6 +54,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [engineBestMove, setEngineBestMove] = useState("—");
   const [engineError, setEngineError] = useState("");
   const [selectedVariationRank, setSelectedVariationRank] = useState(1);
+  const [explanationLanguage, setExplanationLanguage] = useState<ExplanationLanguage>("en");
   const [depth, setDepth] = useState(15);
   const [multiPv, setMultiPv] = useState(3);
   const [reviewState, setReviewState] = useState<ReviewState>("idle");
@@ -173,6 +175,9 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const history = useMemo(() => game.history(), [game, revision]);
   const variationLines = useMemo(() => buildVariationLines(analysisFenRef.current, engineLines), [engineLines]);
   const selectedVariation = variationLines.find((line) => line.rank === selectedVariationRank) ?? variationLines[0];
+  const moveExplanation = useMemo(() => selectedVariation?.legal
+    ? explainPrincipalVariation({ fen: analysisFenRef.current, pv: selectedVariation.uci, rank: selectedVariation.rank, depth: selectedVariation.depth, language: explanationLanguage, score: engineLines[selectedVariation.rank]?.score })
+    : null, [selectedVariation, explanationLanguage, engineLines]);
   const tacticalFindings = useMemo(() => {
     const lastMove = game.history({ verbose: true }).slice(-1)[0];
     return detectTactics(game.fen(), lastMove?.before);
@@ -809,6 +814,24 @@ export default function App({ compact = false }: { compact?: boolean }) {
             </div> : <div className="empty-state"><Activity size={19}/><b>No engine variations yet</b><span>Run Stockfish analysis to populate legal candidate branches.</span></div>}
             {selectedVariation?.legal && <div className="confidence-note">Selected line #{selectedVariation.rank}: {selectedVariation.san.length} legal plies · score {selectedVariation.score}. The line is an engine principal variation at the displayed search depth, not a guarantee of best play beyond that horizon.</div>}
           </section>
+          <section className="panel explanation-panel">
+            <div className="panel-title"><span>AI CHESS EXPLANATION</span><span className="tag muted-tag">ENGINE-GROUNDED</span></div>
+            <div className="explanation-toolbar">
+              <p className="muted">Understand the selected Stockfish line through verified board facts and its legal continuation.</p>
+              <select value={explanationLanguage} onChange={(event) => setExplanationLanguage(event.target.value as ExplanationLanguage)} aria-label="Explanation language">
+                <option value="en">English</option><option value="hi">हिन्दी</option>
+              </select>
+            </div>
+            {moveExplanation ? <>
+              <div className="explanation-move"><b>{moveExplanation.moveSan}</b><span>LINE #{moveExplanation.rank} · DEPTH {moveExplanation.depth ?? "—"}</span><span>ENGINE SCORE {moveExplanation.engineScore}</span></div>
+              <p className="explanation-summary">{moveExplanation.summary}</p>
+              {moveExplanation.facts.length ? <div className="explanation-facts">{moveExplanation.facts.map((fact, index) => <div key={fact.kind + index}><span>{fact.kind.toUpperCase()}</span><p>{fact.text}</p></div>)}</div> : <p className="muted">No additional tactical or positional fact was identified by this lightweight explanation layer. Review the continuation and board directly.</p>}
+              <div className="opponent-subtitle">SEARCHED CONTINUATION</div>
+              <p className="explanation-continuation">{moveExplanation.continuation.join(" ")}</p>
+              <p className="explanation-caveat">{moveExplanation.caveat}</p>
+            </> : <div className="empty-state"><BrainCircuit size={19}/><b>Explanation not available yet</b><span>Run Stockfish analysis and select a legal principal variation.</span></div>}
+          </section>
+
           <section className="panel review-panel">
             <div className="panel-title"><span>FULL-GAME REVIEW</span><span className={`tag ${reviewState === "error" ? "danger-tag" : "muted-tag"}`}>{reviewState.toUpperCase()}</span></div>
             <p className="muted">Stockfish evaluates the initial position and every resulting position. Move grades are approximate centipawn-loss heuristics, not official ratings.</p>
