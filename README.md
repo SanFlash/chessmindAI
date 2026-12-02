@@ -14,7 +14,7 @@
 
 ## Project status
 
-The repository now includes a Chromium MV3 extension with a React/TypeScript popup and side panel, chess.js legal-move board, FEN/PGN import and export, local persistence, and a Stockfish.js 19.0.1 lite single-threaded WASM integration. The build copies the pinned engine loader and matching WASM binary into the extension bundle. The dashboard can request depth-limited MultiPV analysis and display engine scores and legal SAN principal variations. This is an early engine-enabled build; opponent prediction, behavioral profiling, platform integrations and endgame/tablebase features remain unimplemented.
+The repository now includes a Chromium MV3 extension with a React/TypeScript popup and side panel, chess.js legal-move board, FEN/PGN import and export, local persistence, and a Stockfish.js 19.0.1 lite single-threaded WASM integration. The build copies the pinned engine loader and matching WASM binary into the extension bundle. The dashboard can request depth-limited MultiPV analysis and display engine scores and legal SAN principal variations. Phase 3 adds a full-game review workflow with position-by-position Stockfish evaluation, approximate move-quality grading, progress reporting and verified board-event tags. Fork/pin detection, opponent prediction, behavioral profiling, platform integrations and endgame/tablebase features remain unimplemented.
 
 ## Product vision
 
@@ -44,8 +44,23 @@ Supported workflows are analysis, study, training and post-game review. The exte
 | Opponent intelligence | Observable tendencies with evidence and confidence | Planned |
 | Move prediction | Calibrated estimates with explicit uncertainty | Planned |
 | Opening/endgame | Opening classification and tablebase integration where available | Planned |
-| Review analytics | Move quality, performance and historical logs | Planned |
+| Review analytics | Position-by-position Stockfish review, approximate move grading and board-event tags | Phase 3 implemented |
 | Explanation service | Structured, engine-grounded explanations in English and Hindi | Planned |
+
+## Phase 3 — Full-game engine review
+
+CHESSMIND AI can review an imported or played game position by position using the local Stockfish engine.
+
+- Evaluates the initial position and each resulting position with Stockfish.
+- Compares evaluations from the moving side's perspective.
+- Assigns approximate **best / good / inaccuracy / mistake / blunder** grades using centipawn-loss thresholds.
+- Records verifiable board events: captures, checks, promotions and checkmate.
+- Shows per-move centipawn loss, progress and a review summary.
+- Cancels an in-progress review if the board position changes.
+
+Move-grade thresholds are documented heuristics, not official FIDE classifications. Engine depth is capped at 12 for full-game review to keep the workflow practical in a browser extension. A long game can take several minutes because each ply requires an engine evaluation.
+
+See [Game Review Architecture](docs/GAME_REVIEW.md) for scoring details and limitations.
 
 ## Architecture
 
