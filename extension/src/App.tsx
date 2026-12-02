@@ -54,7 +54,8 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [opponentPgn, setOpponentPgn] = useState("");
   const [opponentReports, setOpponentReports] = useState<OpponentReport[]>([]);
   const [opponentGames, setOpponentGames] = useState<OpponentGame[]>([]);
-  const [responsePrediction, setResponsePrediction] = useState<ResponsePrediction | null>(null);\n  const [responseBacktest, setResponseBacktest] = useState<ResponseBacktest | null>(null);
+  const [responsePrediction, setResponsePrediction] = useState<ResponsePrediction | null>(null);
+  const [responseBacktest, setResponseBacktest] = useState<ResponseBacktest | null>(null);
   const [opponentSkipped, setOpponentSkipped] = useState(0);
   const [selectedOpponent, setSelectedOpponent] = useState("");
   const reviewRequestRef = useRef(0);
