@@ -48,7 +48,7 @@ export function decisionsFromComparison(
 ): StrategicDecisionRecord[] {
   const sideToMove = rootFen.split(" ")[1] === "b" ? "b" : "w";
   return report.comparisons.map((item, index) => ({
-    id: `${recordedAt}:${item.candidate.uci}:${index}`,
+    id: `${rootFen}|${item.candidate.uci}|${report.depth}|${report.rootScore ? `${report.rootScore.kind}:${report.rootScore.value}` : "na"}|${item.score ? `${item.score.kind}:${item.score.value}` : "na"}`,
     recordedAt,
     rootFen,
     sideToMove,
@@ -90,7 +90,7 @@ export function buildStrategicLearningReport(records: StrategicDecisionRecord[])
         : null
     };
   });
-  const recommendations = categories
+  const recommendations: StrategicLearningReport["recommendations"] = categories
     .filter(item => item.unfavorable >= 2)
     .sort((a, b) => b.unfavorable - a.unfavorable)
     .map(item => ({
