@@ -280,6 +280,13 @@ export default function App({ compact = false }: { compact?: boolean }) {
     }
   };
 
+  const cancelGameReview = async () => {
+    reviewRequestRef.current += 1;
+    await engineRef.current?.stop();
+    setReviewState("cancelled");
+    setNotice("Full-game review cancelled");
+  };
+
   const openSidePanel = () => {
     if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
       chrome.windows.getCurrent((windowInfo) => {
@@ -347,7 +354,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
             <div className="panel-title"><span>FULL-GAME REVIEW</span><span className={`tag ${reviewState === "error" ? "danger-tag" : "muted-tag"}`}>{reviewState.toUpperCase()}</span></div>
             <p className="muted">Stockfish evaluates the initial position and every resulting position. Move grades are approximate centipawn-loss heuristics, not official ratings.</p>
             <div className="review-actions">
-              <button className="small-action" onClick={reviewGame} disabled={reviewState === "running" || engineState === "analyzing" || engineState === "loading" || history.length === 0}>{reviewState === "running" ? "Review in progress…" : "Review complete game"}</button>
+              <button className="small-action" onClick={reviewState === "running" ? cancelGameReview : reviewGame} disabled={engineState === "analyzing" || engineState === "loading" || (history.length === 0 && reviewState !== "running")}>{reviewState === "running" ? "Cancel review" : "Review complete game"}</button>
               {reviewState === "running" && <span className="review-progress">{reviewProgress}%</span>}
             </div>
             {reviewRows.length > 0 && <div className="review-summary">
