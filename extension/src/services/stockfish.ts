@@ -112,7 +112,7 @@ export class StockfishEngine {
     return new Promise((resolve, reject) => {
       this.activeResolve = resolve;
       this.activeReject = reject;
-      this.activeTimer = window.setTimeout(() => {
+      this.activeTimer = globalThis.setTimeout(() => {
         this.activeResolve = null;
         this.activeReject = null;
         reject(new Error("Stockfish analysis exceeded the 90-second safety timeout"));
@@ -128,13 +128,13 @@ export class StockfishEngine {
   }
 
   dispose(): void {
-    if (this.activeTimer !== null) window.clearTimeout(this.activeTimer);
+    if (this.activeTimer !== null) globalThis.clearTimeout(this.activeTimer);
     this.activeTimer = null;
     this.activeReject?.(new Error("Stockfish engine disposed"));
     this.activeResolve = null;
     this.activeReject = null;
     for (const waiter of this.waiters.values()) {
-      window.clearTimeout(waiter.timer);
+      globalThis.clearTimeout(waiter.timer);
       waiter.reject(new Error("Stockfish engine disposed"));
     }
     this.waiters.clear();
