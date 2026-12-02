@@ -434,3 +434,12 @@
 .positional-detail-side>span{display:flex;justify-content:space-between;gap:7px;color:#91a2ad;font-size:8px}
 .positional-detail-side strong{color:#d4ddd9;font:9px Consolas,monospace;text-align:right}
 @media(max-width:480px){.positional-detail-grid{grid-template-columns:1fr}}
+
+
+/* Phase 23 — strategic planning candidates and study prompts */
+.strategic-planning-block{border-top-color:#526879}
+.strategic-planning-block .planning-prompts{display:grid;gap:5px;margin-top:5px}
+.strategic-planning-block .planning-prompts p{margin:0;padding:7px 8px;border-left:2px solid #8a9eaa;background:#18232b;color:#c6d3da;font-size:8px;line-height:1.5}
+.strategic-planning-block .planning-exercise{margin-top:7px;padding:8px;border:1px solid #465966;border-radius:6px;background:#1b2932}
+.strategic-planning-block .planning-exercise small{color:#d7c99b;font:9px Consolas,monospace;letter-spacing:.8px}
+.strategic-planning-block .planning-exercise p{margin:5px 0 0;color:#e0e8e9;font-size:9px;line-height:1.5}
