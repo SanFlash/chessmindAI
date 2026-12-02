@@ -179,7 +179,15 @@ export default function App({ compact = false }: { compact?: boolean }) {
         }
         const opponentReply = line[puzzlePly + 1];
         if (opponentReply) {
-          try { next.move(opponentReply); } catch { /* End the drill safely if a stored PV is no longer replayable. */ }
+          try { next.move(opponentReply); }
+          catch {
+            setActivePuzzle(null);
+            setPuzzlePly(0);
+            setPuzzleStatus("idle");
+            setPuzzleFeedback("The saved engine reply could not be replayed. This drill was closed without changing the board.");
+            setNotice("Stored puzzle continuation is invalid");
+            return;
+          }
         }
         const nextPlayerPly = puzzlePly + 2;
         if (line[nextPlayerPly]) {
