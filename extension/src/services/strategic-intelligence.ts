@@ -28,7 +28,6 @@ export interface StrategicReport {
 }
 
 const FILES = "abcdefgh";
-const colorName = (color: Color) => color === "w" ? "White" : "Black";
 const rankOf = (square: Square) => Number(square[1]);
 const fileOf = (square: Square) => FILES.indexOf(square[0]);
 const forward = (color: Color) => color === "w" ? 1 : -1;
