@@ -125,7 +125,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
         <div className="brand-mark">♞</div>
         <div className="brand-copy"><strong>CHESSMIND <span>AI</span></strong><small>CHESS INTELLIGENCE WORKSTATION</small></div>
         <div className="top-actions">
-          {!compact && <button className="icon-button" title="Open side panel" onClick={openSidePanel}><Activity size={17}/></button>}
+          {compact && <button className="icon-button" title="Open full analysis panel" onClick={openSidePanel}><Activity size={17}/></button>}
           <span className="local-pill"><span/> LOCAL</span>
         </div>
       </header>
