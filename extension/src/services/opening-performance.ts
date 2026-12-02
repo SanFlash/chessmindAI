@@ -92,7 +92,7 @@ export function buildOpeningPerformanceReport(records: OpeningReviewRecord[], pl
     const previousRated = previous?.rows.map((row) => row.centipawnLoss).filter((value): value is number => value !== null && Number.isFinite(value)) ?? [];
     const latestAverage = average(latestRated);
     const previousAverage = average(previousRated);
-    const trend = latestAverage === null || previousAverage === null ? "insufficient"
+    const trend: OpeningLinePerformance["trend"] = latestAverage === null || previousAverage === null ? "insufficient"
       : latestAverage < previousAverage - 10 ? "improving"
       : latestAverage > previousAverage + 10 ? "declining" : "stable";
     return {
@@ -104,7 +104,7 @@ export function buildOpeningPerformanceReport(records: OpeningReviewRecord[], pl
   }).sort((a, b) => (b.averageLoss ?? -1) - (a.averageLoss ?? -1));
 
   const weakDecisions: OpeningWeakDecision[] = [...byDecision.entries()].map(([key, rows]) => {
-    const [lineId, ply, color] = key.split("|");
+    const [, ply, color] = key.split("|");
     const ratedRows = rows.filter((row) => row.centipawnLoss !== null);
     const latest = rows[rows.length - 1];
     return {
