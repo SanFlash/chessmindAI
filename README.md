@@ -161,13 +161,13 @@ chessmindAI/
 
 ## Development phases
 
-1. **Foundation:** MV3 setup, board/rules layer, local position state and Stockfish worker.
-2. **Chess intelligence:** Multi-PV, evaluation normalization, tactical indicators and variation navigation.
-3. **Opponent intelligence:** game-data ingestion, observable feature extraction, sample-size handling and profile evidence.
-4. **Prediction and counterplay:** calibrated probability models, candidate response ranking and legal response trees.
-5. **Analytics:** move-quality review, opening/endgame summaries and persistent analysis history.
-6. **Product experience:** polished dashboard, accessibility, keyboard shortcuts and performance.
-7. **Release hardening:** automated testing, fair-play checks, privacy/security review and packaging.
+1. **Foundation — completed:** MV3 setup, board/rules layer, local position state and extension packaging.
+2. **Engine integration — completed:** local Stockfish WASM worker, UCI lifecycle, MultiPV and White-perspective evaluation.
+3. **Full-game review — implemented:** position-by-position engine analysis, approximate move grades, progress and verified board-event tags.
+4. **Tactical intelligence — next:** validated fork/pin/skewer/discovered-attack detection, hanging-piece analysis and legal variation navigation.
+5. **Opponent intelligence — planned:** game-data ingestion, observable feature extraction, sample-size handling and profile evidence.
+6. **Prediction and counterplay — planned:** calibrated probability models, candidate response ranking and legal response trees.
+7. **Release hardening — planned:** accessibility, performance, end-to-end testing, fair-play checks, privacy/security review and packaging.
 
 ## Local setup
 
