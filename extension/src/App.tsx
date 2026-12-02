@@ -557,10 +557,16 @@ export default function App({ compact = false }: { compact?: boolean }) {
         setStrategicSaveMessage("No comparison rows are available to save.");
         return;
       }
+      const existingIds = new Set(strategicDecisions.map(item => item.id));
+      const addedCount = incoming.filter(item => !existingIds.has(item.id)).length;
+      if (addedCount === 0) {
+        setStrategicSaveMessage("These comparison rows are already in your learning history.");
+        return;
+      }
       const updated = appendStrategicDecisions(strategicDecisions, incoming);
       await saveStrategicDecisions(updated);
       setStrategicDecisions(updated);
-      setStrategicSaveMessage(`Saved ${incoming.length} strategic decision(s) locally.`);
+      setStrategicSaveMessage(`Saved ${addedCount} new strategic decision(s) locally.`);
       setNotice("Strategic decisions saved to local learning history");
     } catch {
       setStrategicSaveMessage("Could not save strategic history. Check local storage availability.");
