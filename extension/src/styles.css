@@ -407,3 +407,5 @@
   font-size: 8px;
   line-height: 1.55;
 }
+
+.endgame-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}.endgame-grid>div{display:flex;flex-direction:column;gap:5px;padding:11px;border:1px solid #303830;border-radius:9px;background:#171c18}.endgame-grid small{font:9px Consolas,monospace;letter-spacing:1px;color:#8e988d}.endgame-grid b{font:12px 'DM Mono',monospace;color:#e0d4ad}.endgame-pawns{display:grid;gap:7px;margin:10px 0}.endgame-pawns>div{display:flex;gap:10px;align-items:center;padding:9px 11px;border:1px solid #3a4938;border-radius:8px;background:#1a241b}.endgame-pawns b{color:#b9d8a8;font:12px 'DM Mono',monospace}.endgame-pawns span,.endgame-tablebase span{font-size:11px;color:#aeb5aa}.endgame-note{font-size:11px;line-height:1.5;color:#c1c6ba;margin:8px 0}.endgame-tablebase{display:flex;flex-direction:column;gap:5px;margin-top:12px;padding:10px;border:1px solid #594b2e;border-radius:8px;background:#211f18}.endgame-tablebase b{font:9px Consolas,monospace;letter-spacing:1px;color:#d6b96e}
