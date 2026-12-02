@@ -8,6 +8,7 @@ import type { UciInfo, UciScore } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
 import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
+import { analyzeEndgame } from "./services/endgame-intelligence";
 import { buildVariationLines } from "./services/variation-explorer";
 import { explainPrincipalVariation, type ExplanationLanguage } from "./services/chess-explanations";
 import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel, type OpponentGame, type OpponentReport, type ResponsePrediction, type ResponseBacktest } from "./services/opponent-intelligence";
@@ -178,6 +179,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const moveExplanation = useMemo(() => selectedVariation?.legal
     ? explainPrincipalVariation({ fen: analysisFenRef.current, pv: selectedVariation.uci, rank: selectedVariation.rank, depth: selectedVariation.depth, language: explanationLanguage, score: engineLines[selectedVariation.rank]?.score })
     : null, [selectedVariation, explanationLanguage, engineLines]);
+  const endgameReport = useMemo(() => analyzeEndgame(game.fen()), [game, revision]);
   const tacticalFindings = useMemo(() => {
     const lastMove = game.history({ verbose: true }).slice(-1)[0];
     return detectTactics(game.fen(), lastMove?.before);
@@ -919,6 +921,20 @@ export default function App({ compact = false }: { compact?: boolean }) {
             </div>
           </section>
 
+
+          <section className="panel endgame-panel">
+            <div className="panel-title"><span>ENDGAME INTELLIGENCE</span><span className="tag muted-tag">{endgameReport.phase.replaceAll("-", " ").toUpperCase()}</span></div>
+            <p className="muted">Material-aware study hints, passed-pawn structure and king geometry. Heuristics only; not engine/tablebase verdicts.</p>
+            <div className="endgame-grid">
+              <div><small>WHITE MATERIAL</small><b>{endgameReport.material.white.join(" ") || "—"}</b></div>
+              <div><small>BLACK MATERIAL</small><b>{endgameReport.material.black.join(" ") || "—"}</b></div>
+              <div><small>SIDE TO MOVE</small><b>{endgameReport.sideToMove === "w" ? "WHITE" : "BLACK"}</b></div>
+              <div><small>KING OPPOSITION</small><b>{endgameReport.opposition.status.toUpperCase()}</b></div>
+            </div>
+            {endgameReport.passedPawns.length > 0 && <div className="endgame-pawns">{endgameReport.passedPawns.map(pawn => <div key={pawn.square}><b>{pawn.square}</b><span>{pawn.color === "w" ? "White" : "Black"} passed pawn · {pawn.promotionMoves} advances to promotion · {pawn.pathClear ? "file clear" : "file blocked"}</span></div>)}</div>}
+            {endgameReport.notes.map((note, index) => <p className="endgame-note" key={index}>{note}</p>)}
+            <div className="endgame-tablebase"><b>TABLEBASE: NOT CONNECTED</b><span>{endgameReport.tablebase.message}</span></div>
+          </section>
           <section className="panel tactical-panel">
             <div className="panel-title"><span>TACTICAL INTELLIGENCE</span><span className="tag muted-tag">{tacticalFindings.length} FINDINGS</span></div>
             <p className="muted">Board-pattern candidates based on legal position state and attack maps. These are prompts for verification, not claims of forced wins.</p>
