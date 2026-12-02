@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { Activity, ArrowDownUp, Download, RotateCcw, Upload, ShieldCheck, BrainCircuit } from "lucide-react";
 import { ChessBoard } from "./components/ChessBoard";
-import { loadAnalysis, saveAnalysis } from "./services/storage";
+import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
 import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
 import { buildVariationLines } from "./services/variation-explorer";
+import { parsePgnCorpus, type OpponentReport } from "./services/opponent-intelligence";
 import "./styles.css";
 
 type Mode = "study" | "post-game";
@@ -50,6 +51,10 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [reviewState, setReviewState] = useState<ReviewState>("idle");
   const [reviewRows, setReviewRows] = useState<MoveReview[]>([]);
   const [reviewProgress, setReviewProgress] = useState(0);
+  const [opponentPgn, setOpponentPgn] = useState("");
+  const [opponentReports, setOpponentReports] = useState<OpponentReport[]>([]);
+  const [opponentSkipped, setOpponentSkipped] = useState(0);
+  const [selectedOpponent, setSelectedOpponent] = useState("");
   const reviewRequestRef = useRef(0);
   const engineRef = useRef<StockfishEngine | null>(null);
   const analysisFenRef = useRef(game.fen());
@@ -85,6 +90,12 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setEngineLines({});
     setEngineBestMove("—");
   }, [game.fen()]);
+
+  useEffect(() => {
+    let active = true;
+    loadOpponentCorpus().then((saved) => { if (active && saved) setOpponentPgn(saved); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -170,6 +181,25 @@ export default function App({ compact = false }: { compact?: boolean }) {
     }
   };
 
+  const analyzeOpponentCorpus = () => {
+    const parsed = parsePgnCorpus(opponentPgn);
+    setOpponentReports(parsed.reports);
+    setOpponentSkipped(parsed.skipped);
+    setSelectedOpponent(parsed.reports[0]?.player ?? "");
+    saveOpponentCorpus(opponentPgn).then(() => setNotice("Opponent corpus analyzed: " + parsed.games.length + " games")).catch(() => setNotice("Analysis complete, but local corpus could not be saved"));
+    if (!parsed.games.length) setNotice("No valid PGN games found in the supplied corpus");
+  };
+
+  const importOpponentFile = async (file?: File) => {
+    if (!file) return;
+    try { const content = await file.text(); setOpponentPgn((current) => current ? current.trim() + "\n\n" + content : content); setNotice("Loaded " + file.name + "; run Analyze corpus to build profiles"); }
+    catch { setNotice("Could not read the selected PGN file"); }
+  };
+
+  const clearOpponentCorpus = () => {
+    setOpponentPgn(""); setOpponentReports([]); setOpponentSkipped(0); setSelectedOpponent("");
+    saveOpponentCorpus("").catch(() => undefined); setNotice("Local opponent corpus cleared");
+  };
   const exportPgn = () => {
     const blob = new Blob([game.pgn()], { type: "application/x-chess-pgn" });
     const url = URL.createObjectURL(blob);
@@ -346,11 +376,39 @@ export default function App({ compact = false }: { compact?: boolean }) {
             <div className="stat-grid"><div><small>MOVE</small><b>{Math.floor(history.length / 2) + 1}</b></div><div><small>TURN</small><b>{game.turn() === "w" ? "White" : "Black"}</b></div><div><small>STATUS</small><b>{game.isCheckmate() ? "Mate" : game.isDraw() ? "Draw" : game.isCheck() ? "Check" : "Active"}</b></div></div>
           </section>
 
-          <section className="panel">
-            <div className="panel-title"><span><BrainCircuit size={15}/> OPPONENT INTELLIGENCE</span><span className="tag muted-tag">DATA NEEDED</span></div>
-            <h3>Behavioral profile</h3>
-            <p className="muted">No opponent games have been supplied. Behavioral metrics and personalized predictions are intentionally unavailable until there is enough evidence.</p>
-            <div className="confidence-note">Predictions will show sample size, confidence and calibration. Engine-best moves will never be mislabeled as human probabilities.</div>
+          <section className="panel opponent-panel">
+            <div className="panel-title"><span><BrainCircuit size={15}/> OPPONENT INTELLIGENCE</span><span className="tag muted-tag">{opponentReports.length ? opponentReports.length + " PLAYERS" : "LOCAL PGN"}</span></div>
+            <h3>Evidence-based player profiles</h3>
+            <p className="muted">Import a multi-game PGN export. CHESSMIND extracts results, color split, opening choices and first moves. No psychological claims or move predictions are inferred.</p>
+            <div className="opponent-import">
+              <label className="small-action file-action">Import PGN file<input type="file" accept=".pgn,.txt,text/plain" onChange={(event) => { void importOpponentFile(event.target.files?.[0]); event.currentTarget.value = ""; }}/></label>
+              <textarea value={opponentPgn} onChange={(event) => setOpponentPgn(event.target.value)} placeholder="Paste one or more PGN games here…" aria-label="Opponent PGN corpus"/>
+              <div className="opponent-actions"><button className="small-action" onClick={analyzeOpponentCorpus} disabled={!opponentPgn.trim()}>Analyze corpus</button><button className="text-button" onClick={clearOpponentCorpus} disabled={!opponentPgn && !opponentReports.length}>Clear local data</button></div>
+            </div>
+            {opponentSkipped > 0 && <p className="muted">{opponentSkipped} malformed game(s) skipped; valid games were retained.</p>}
+            {opponentReports.length > 0 ? <>
+              <label className="opponent-select-label">PLAYER PROFILE<select value={selectedOpponent} onChange={(event) => setSelectedOpponent(event.target.value)}>{opponentReports.map((report) => <option key={report.player} value={report.player}>{report.player} · {report.games} games</option>)}</select></label>
+              {(() => {
+                const report = opponentReports.find((item) => item.player === selectedOpponent) ?? opponentReports[0];
+                return <div className="opponent-report">
+                  <div className="confidence-note">{report.confidenceLabel} · based on {report.games} supplied games. Descriptive statistics only; no predictive claim is made.</div>
+                  <div className="opponent-metrics">
+                    <span><b>{report.games}</b>Games</span><span><b>{report.scoreRate}%</b>Score rate</span><span><b>{report.averagePlies}</b>Avg. plies</span>
+                    <span><b>{report.wins}</b>Wins</span><span><b>{report.draws}</b>Draws</span><span><b>{report.losses}</b>Losses</span>
+                  </div>
+                  <p className="muted">White: {report.whiteGames} games · Black: {report.blackGames} games · Decisive-game win rate: {report.winRate === null ? "N/A" : report.winRate + "%"}</p>
+                  <div className="opponent-subtitle">OPENING REPERTOIRE</div>
+                  {report.openings.length ? <div className="opponent-tendencies">{report.openings.map((opening) => <div className="opponent-tendency" key={opening.eco + "-" + opening.name}><span>{opening.eco ?? "—"} · {opening.name}</span><b>{opening.games} · {opening.percentage}%</b></div>)}</div> : <p className="muted">No opening labels found in this corpus.</p>}
+                  <div className="opponent-subtitle">FIRST-MOVE TENDENCIES</div>
+                  <div className="opponent-color-grid">
+                    <div><small>AS WHITE</small>{report.firstMoves.white.length ? report.firstMoves.white.map((item) => <span key={item.move}>{item.move} <b>{item.percentage}%</b></span>) : <em>No data</em>}</div>
+                    <div><small>AS BLACK</small>{report.firstMoves.black.length ? report.firstMoves.black.map((item) => <span key={item.move}>{item.move} <b>{item.percentage}%</b></span>) : <em>No data</em>}</div>
+                  </div>
+                  <p className="muted">Game dates: {report.dateRange.from ?? "unknown"} – {report.dateRange.to ?? "unknown"}</p>
+                </div>;
+              })()}
+            </> : <div className="empty-state"><Activity size={19}/><b>No opponent corpus analyzed</b><span>Supply PGN exports to generate descriptive player profiles.</span></div>}
+            <div className="confidence-note">Profiles are computed only from supplied PGNs and stored locally. Confidence labels describe sample size, not statistical calibration or future performance.</div>
           </section>
 
           <section className="panel">
