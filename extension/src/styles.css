@@ -443,3 +443,28 @@
 .strategic-planning-block .planning-exercise{margin-top:7px;padding:8px;border:1px solid #465966;border-radius:6px;background:#1b2932}
 .strategic-planning-block .planning-exercise small{color:#d7c99b;font:9px Consolas,monospace;letter-spacing:.8px}
 .strategic-planning-block .planning-exercise p{margin:5px 0 0;color:#e0e8e9;font-size:9px;line-height:1.5}
+
+
+/* Phase 24 — engine validation of strategic candidates */
+.strategic-validation{margin-top:12px;padding:10px;border:1px solid #465966;border-radius:8px;background:#121c23}
+.validation-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.validation-toolbar>div{display:grid;gap:4px}
+.validation-toolbar b,.validation-root span{color:#d7c99b;font:9px Consolas,monospace;letter-spacing:.8px}
+.validation-toolbar span{color:#91a2ad;font-size:8px;line-height:1.45}
+.strategic-validation-status,.strategic-validation-error{font-size:9px;line-height:1.5;color:#c6d3da}
+.strategic-validation-error{color:#e5a4a4}
+.validation-root{display:flex;align-items:center;gap:9px;margin-top:10px;padding:8px;background:#1a2831;border-radius:6px}
+.validation-root b{color:#e5e1c9;font:14px Consolas,monospace}
+.validation-root small{margin-left:auto;color:#91a2ad;font-size:8px}
+.validation-results{display:grid;gap:6px;margin-top:8px}
+.validation-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:8px;border:1px solid #34434d;border-radius:6px;background:#172129}
+.validation-row>div{display:grid;gap:3px}
+.validation-row>div b{color:#e2e9e8;font:11px Consolas,monospace}
+.validation-row>div span,.validation-row>small{color:#91a2ad;font-size:8px;text-transform:capitalize}
+.validation-row>strong{font:9px Consolas,monospace;align-self:center}
+.validation-row>strong.favorable{color:#a8d5ad}
+.validation-row>strong.stable{color:#d7c99b}
+.validation-row>strong.unfavorable{color:#e5a4a4}
+.validation-row>strong.mate-signal,.validation-row>strong.unavailable{color:#b6c3cf}
+.validation-row>small{grid-column:1/-1}
+@media(max-width:480px){.validation-toolbar{align-items:flex-start;flex-direction:column}.validation-root{flex-wrap:wrap}.validation-root small{margin-left:0}}
