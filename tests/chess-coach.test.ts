@@ -27,10 +27,11 @@ describe("chess coach", () => {
   });
 
   it("records attempts and consecutive daily solve streaks", () => {
-    const first = recordPuzzleAttempt(EMPTY_COACH_PROGRESS, "easy", true, "2026-12-01");
+    const first = recordPuzzleAttempt(EMPTY_COACH_PROGRESS, "easy", true, "2026-12-01", "puzzle-1");
     const second = recordPuzzleAttempt(first, "medium", false, "2026-12-02");
     const third = recordPuzzleAttempt(second, "medium", true, "2026-12-02");
     expect(first.streak).toBe(1);
+    expect(first.solvedExerciseIds).toEqual(["puzzle-1"]);
     expect(second.streak).toBe(1);
     expect(third.streak).toBe(2);
     expect(third.attempted).toBe(3);
