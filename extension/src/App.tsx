@@ -186,6 +186,9 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const analyzeOpponentCorpus = () => {
     const parsed = parsePgnCorpus(opponentPgn);
     setOpponentReports(parsed.reports);
+    setOpponentGames(parsed.games);
+    setResponsePrediction(null);
+    setResponseBacktest(null);
     setOpponentSkipped(parsed.skipped);
     setSelectedOpponent(parsed.reports[0]?.player ?? "");
     saveOpponentCorpus(opponentPgn).then(() => setNotice("Opponent corpus analyzed: " + parsed.games.length + " games")).catch(() => setNotice("Analysis complete, but local corpus could not be saved"));
