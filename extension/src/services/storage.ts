@@ -170,3 +170,31 @@ export async function loadStrategicDecisions(): Promise<import("./strategic-lear
     return [];
   }
 }
+
+
+const STRATEGIC_TRAINING_PROGRESS_KEY = "chessmind.strategic-training-progress.v1";
+
+export async function saveStrategicTrainingProgress(progress: import("./strategic-training").StrategicTrainingProgress): Promise<void> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    await chrome.storage.local.set({ [STRATEGIC_TRAINING_PROGRESS_KEY]: progress });
+    return;
+  }
+  localStorage.setItem(STRATEGIC_TRAINING_PROGRESS_KEY, JSON.stringify(progress));
+}
+
+export async function loadStrategicTrainingProgress(): Promise<import("./strategic-training").StrategicTrainingProgress> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    const result = await chrome.storage.local.get(STRATEGIC_TRAINING_PROGRESS_KEY);
+    return (result[STRATEGIC_TRAINING_PROGRESS_KEY] as import("./strategic-training").StrategicTrainingProgress | undefined) ?? { byExercise: {} };
+  }
+  const raw = localStorage.getItem(STRATEGIC_TRAINING_PROGRESS_KEY);
+  if (!raw) return { byExercise: {} };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && "byExercise" in parsed
+      ? parsed as import("./strategic-training").StrategicTrainingProgress
+      : { byExercise: {} };
+  } catch {
+    return { byExercise: {} };
+  }
+}
