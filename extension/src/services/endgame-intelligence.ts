@@ -21,7 +21,6 @@ export interface EndgameReport {
 }
 
 const FILES = "abcdefgh";
-const value = (type: string) => ({ q: 9, r: 5, b: 3, n: 3, p: 1 }[type] ?? 0);
 const sq = (file: number, rank: number) => `${FILES[file]}${rank}`;
 const coords = (square: string) => ({ file: FILES.indexOf(square[0]), rank: Number(square[1]) });
 const distance = (a: string, b: string) => {
