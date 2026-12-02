@@ -1,3 +1,4 @@
+import type { CoachProgress } from "./chess-coach";
 import type { TrainingReviewRecord } from "./training-intelligence";
 import type { SavedAnalysis } from "../types/chess";
 
@@ -57,4 +58,24 @@ export async function loadTrainingReviews(): Promise<TrainingReviewRecord[]> {
   }
   const raw = localStorage.getItem(TRAINING_REVIEWS_KEY);
   return raw ? (JSON.parse(raw) as TrainingReviewRecord[]) : [];
+}
+
+
+const COACH_PROGRESS_KEY = "chessmind.coach-progress.v1";
+
+export async function saveCoachProgress(progress: CoachProgress): Promise<void> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    await chrome.storage.local.set({ [COACH_PROGRESS_KEY]: progress });
+    return;
+  }
+  localStorage.setItem(COACH_PROGRESS_KEY, JSON.stringify(progress));
+}
+
+export async function loadCoachProgress(): Promise<CoachProgress | null> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    const result = await chrome.storage.local.get(COACH_PROGRESS_KEY);
+    return (result[COACH_PROGRESS_KEY] as CoachProgress | undefined) ?? null;
+  }
+  const raw = localStorage.getItem(COACH_PROGRESS_KEY);
+  return raw ? (JSON.parse(raw) as CoachProgress) : null;
 }
