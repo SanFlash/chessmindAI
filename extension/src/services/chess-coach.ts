@@ -6,10 +6,11 @@ export interface CoachProgress {
   attempted: number;
   streak: number;
   lastSolvedDate: string | null;
+  solvedExerciseIds: string[];
   byDifficulty: Record<PuzzleDifficulty, { solved: number; attempted: number }>;
 }
 export const EMPTY_COACH_PROGRESS: CoachProgress = {
-  solved: 0, attempted: 0, streak: 0, lastSolvedDate: null,
+  solved: 0, attempted: 0, streak: 0, lastSolvedDate: null, solvedExerciseIds: [],
   byDifficulty: {
     easy: { solved: 0, attempted: 0 },
     medium: { solved: 0, attempted: 0 },
@@ -45,7 +46,8 @@ export function recordPuzzleAttempt(
   current: CoachProgress,
   difficulty: PuzzleDifficulty,
   solved: boolean,
-  date = new Date().toISOString().slice(0, 10)
+  date = new Date().toISOString().slice(0, 10),
+  exerciseId?: string
 ): CoachProgress {
   const byDifficulty = {
     easy: { ...current.byDifficulty.easy },
@@ -67,6 +69,7 @@ export function recordPuzzleAttempt(
     attempted: current.attempted + 1,
     streak,
     lastSolvedDate,
+    solvedExerciseIds: solved && exerciseId && !current.solvedExerciseIds.includes(exerciseId) ? [...current.solvedExerciseIds, exerciseId] : current.solvedExerciseIds,
     byDifficulty
   };
 }
