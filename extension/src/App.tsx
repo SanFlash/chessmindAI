@@ -9,6 +9,7 @@ import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluati
 import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
 import { analyzeEndgame } from "./services/endgame-intelligence";
+import { analyzeStrategicPosition } from "./services/strategic-intelligence";
 import { probeSyzygyTablebase, TablebaseProbeError, type TablebaseResult } from "./services/syzygy-tablebase";
 import { buildVariationLines } from "./services/variation-explorer";
 import { explainPrincipalVariation, type ExplanationLanguage } from "./services/chess-explanations";
@@ -191,6 +192,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     ? explainPrincipalVariation({ fen: analysisFenRef.current, pv: selectedVariation.uci, rank: selectedVariation.rank, depth: selectedVariation.depth, language: explanationLanguage, score: engineLines[selectedVariation.rank]?.score })
     : null, [selectedVariation, explanationLanguage, engineLines]);
   const endgameReport = useMemo(() => analyzeEndgame(game.fen()), [game, revision]);
+  const strategicReport = useMemo(() => analyzeStrategicPosition(game.fen()), [game, revision]);
   const probeCurrentTablebase = useCallback(async () => {
     const fen = game.fen();
     const requestId = ++tablebaseRequestRef.current;
@@ -947,6 +949,23 @@ export default function App({ compact = false }: { compact?: boolean }) {
           </section>
 
 
+          <section className="panel strategic-panel">
+            <div className="panel-title"><span>STRATEGIC INTELLIGENCE</span><span className="tag muted-tag">{strategicReport.balance.replaceAll("-", " ").toUpperCase()}</span></div>
+            <p className="muted">Local positional descriptors: pawn structure, outposts, files, king shelter and board control. Not an engine evaluation.</p>
+            <div className="strategic-columns">
+              {([["WHITE", strategicReport.white], ["BLACK", strategicReport.black]] as const).map(([label, side]) => <div className="strategic-side" key={label}>
+                <b>{label}</b>
+                <span>PAWNS <strong>{side.pawns.doubled.length} doubled · {side.pawns.isolated.length} isolated · {side.pawns.passed.length} passed</strong></span>
+                <span>PAWN ISLANDS <strong>{side.pawns.islands}</strong></span>
+                <span>OUTPOSTS <strong>{side.outposts.join(", ") || "—"}</strong></span>
+                <span>ROOK FILES <strong>{[...side.rooksOnOpenFiles, ...side.rooksOnSemiOpenFiles].join(", ") || "—"}</strong></span>
+                <span>KING SHELTER <strong>{side.pawnShield} pawns · pressure {side.kingZonePressure}</strong></span>
+                <span>BOARD CONTROL <strong>{side.controlledSquares}/64 squares</strong></span>
+              </div>)}
+            </div>
+            <div className="strategic-findings">{strategicReport.summary.map((item, index) => <p key={index}>{item}</p>)}</div>
+            <p className="strategic-caveat">{strategicReport.caveat}</p>
+          </section>
           <section className="panel endgame-panel">
             <div className="panel-title"><span>ENDGAME INTELLIGENCE</span><span className="tag muted-tag">{endgameReport.phase.replaceAll("-", " ").toUpperCase()}</span></div>
             <p className="muted">Material-aware study hints, passed-pawn structure and king geometry. Heuristics only; not engine/tablebase verdicts.</p>
