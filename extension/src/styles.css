@@ -262,3 +262,64 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* Phase 16 — personalized spaced-repetition training queue */
+.training-schedule-panel {
+  margin: 12px 0;
+  padding: 11px;
+  border: 1px solid #39443a;
+  border-radius: 8px;
+  background: linear-gradient(145deg, #151e17, #111713);
+}
+.training-schedule-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+.training-schedule-summary span {
+  display: grid;
+  gap: 3px;
+  padding: 8px 5px;
+  border-radius: 6px;
+  background: #202a21;
+  color: #aab5a7;
+  font-size: 8px;
+}
+.training-schedule-summary b {
+  color: #e1cf91;
+  font: 14px Consolas, monospace;
+}
+.training-schedule-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 9px;
+}
+.training-schedule-list > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  padding: 8px;
+  border: 1px solid #354037;
+  border-radius: 6px;
+  background: #101712;
+}
+.training-schedule-list b {
+  color: #e1e7dc;
+  font-size: 9px;
+}
+.training-schedule-list span {
+  color: #d6c68d;
+  font-size: 8px;
+}
+.training-schedule-list small {
+  grid-column: 1 / -1;
+  color: #929e90;
+  font-size: 8px;
+}
+.training-schedule-panel > p {
+  margin: 8px 0 0;
+  font-size: 8px;
+  line-height: 1.5;
+}
