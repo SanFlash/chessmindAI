@@ -5,7 +5,7 @@ import { ChessBoard } from "./components/ChessBoard";
 import { loadAnalysis, saveAnalysis } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo } from "./services/uci";
-import { formatWhiteScore } from "./services/evaluation";
+import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
 import { classifyMove, type MoveReview } from "./services/game-review";
 import "./styles.css";
 
@@ -234,7 +234,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
       await engineRef.current!.analyze(fen, Math.min(depth, 12), 1, (info) => {
         if (!latest || (info.depth ?? 0) >= (latest.depth ?? 0)) latest = info;
       });
-      return latest?.score;
+      return scoreFromWhitePerspective(latest?.score, fen) ?? undefined;
     };
 
     try {
