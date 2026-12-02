@@ -14,7 +14,7 @@
 
 ## Project status
 
-The repository now includes a Chromium MV3 extension with a React/TypeScript popup and side panel, chess.js legal-move board, FEN/PGN import and export, local persistence, and a Stockfish.js 19.0.1 lite single-threaded WASM integration. The build copies the pinned engine loader and matching WASM binary into the extension bundle. The dashboard can request depth-limited MultiPV analysis and display engine scores and legal SAN principal variations. Phase 3 adds a full-game review workflow with position-by-position Stockfish evaluation, approximate move-quality grading, progress reporting and verified board-event tags. Fork/pin detection, opponent prediction, behavioral profiling, platform integrations and endgame/tablebase features remain unimplemented.
+The repository now includes a Chromium MV3 extension with a React/TypeScript popup and side panel, chess.js legal-move board, FEN/PGN import and export, local persistence, and a Stockfish.js 19.0.1 lite single-threaded WASM integration. The build copies the pinned engine loader and matching WASM binary into the extension bundle. The dashboard can request depth-limited MultiPV analysis and display engine scores and legal SAN principal variations. Phase 3 adds a full-game review workflow with position-by-position Stockfish evaluation, approximate move-quality grading, progress reporting and verified board-event tags. Phase 4 adds board-pattern candidates for forks, pins, skewers, discovered attacks and loose pieces. Opponent prediction, behavioral profiling, platform integrations and endgame/tablebase features remain unimplemented.
 
 ## Product vision
 
@@ -39,7 +39,7 @@ Supported workflows are analysis, study, training and post-game review. The exte
 |---|---|---|
 | Board and rules | Legal moves, castling, en passant, queen promotion, FEN and PGN | Initial implementation |
 | Engine | Stockfish.js 19 lite single-threaded WASM, UCI worker and depth/MultiPV controls | Initial integration |
-| Position analysis | Candidate moves, evaluation and tactical signals | Planned |
+| Position analysis | Candidate moves, evaluation and tactical motif candidates | Phase 4 implemented |
 | Variation explorer | Legal branches and counter-analysis | Planned |
 | Opponent intelligence | Observable tendencies with evidence and confidence | Planned |
 | Move prediction | Calibrated estimates with explicit uncertainty | Planned |
@@ -61,6 +61,20 @@ CHESSMIND AI can review an imported or played game position by position using th
 Move-grade thresholds are documented heuristics, not official FIDE classifications. Engine depth is capped at 12 for full-game review to keep the workflow practical in a browser extension. A long game can take several minutes because each ply requires an engine evaluation.
 
 See [Game Review Architecture](docs/GAME_REVIEW.md) for scoring details and limitations.
+
+## Phase 4 — Tactical intelligence
+
+The tactical panel scans the current position for geometric/attack-map candidates:
+
+- **Fork candidates:** a piece attacks multiple valuable enemy targets.
+- **Pins:** a friendly blocker lies between its king and an enemy compatible slider.
+- **Skewer candidates:** a slider attacks a valuable piece with the enemy king behind it.
+- **Discovered attacks:** a friendly slider attacks a valuable target after the last move, where that attack was absent in the prior position.
+- **Loose pieces:** a non-pawn, non-king piece is attacked and has no friendly defenders in the current attack map.
+
+These are tactical candidates, not engine-confirmed forced wins. Attack maps do not fully account for pins, exchanges, move order or tactical refutations. The panel explains the evidence and deliberately avoids claiming that a candidate is decisive. Discovered-attack detection requires a previous position, so it is unavailable after importing only a bare FEN.
+
+See [Tactical Analysis Architecture](docs/TACTICAL_ANALYSIS.md) for detection rules and limitations.
 
 ## Architecture
 
