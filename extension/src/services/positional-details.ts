@@ -47,7 +47,6 @@ function sideDetail(game: Chess, color: Color): PositionalSideDetail {
   const enemy = enemyOf(color);
   const board = game.board().flat().filter((piece): piece is NonNullable<typeof piece> => piece !== null);
   const own = board.filter(piece => piece.color === color);
-  const enemyPieces = board.filter(piece => piece.color === enemy);
   const ownPawns = own.filter(piece => piece.type === "p");
   const bishops = own.filter(piece => piece.type === "b");
   const knights = own.filter(piece => piece.type === "n");
@@ -65,14 +64,10 @@ function sideDetail(game: Chess, color: Color): PositionalSideDetail {
   }).map(piece => piece.square);
   const spaceSquares = new Set<Square>();
   const advancedCentralPawns: Square[] = [];
-  for (const piece of own) {
+  for (const piece of ownPawns) {
     const rank = rankOf(piece.square);
     const central = ["c", "d", "e", "f"].includes(piece.square[0]);
-    const enemyHalf = color === "w" ? rank >= 4 && rank <= 6 : rank >= 3 && rank <= 5;
-    if (central && enemyHalf) {
-      for (const square of game.attackers(piece.square, color)) spaceSquares.add(square as Square);
-      if (piece.type === "p" && (color === "w" ? rank >= 4 : rank <= 5)) advancedCentralPawns.push(piece.square);
-    }
+    if (central && (color === "w" ? rank >= 4 && rank <= 6 : rank >= 3 && rank <= 5)) advancedCentralPawns.push(piece.square);
   }
   // Count controlled central squares in the opponent half, not just attacks originating there.
   for (const file of ["c", "d", "e", "f"]) {
