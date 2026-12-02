@@ -1,8 +1,6 @@
 import { copyFile, mkdir } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
-const require = createRequire(import.meta.url);
 const engineSource = resolve(process.cwd(), "node_modules/stockfish/bin");
 const target = resolve(process.cwd(), "extension/public/engine");
 
