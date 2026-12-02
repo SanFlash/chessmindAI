@@ -36,7 +36,7 @@ export function analyzeEndgame(fen: string): EndgameReport {
     w: pieces.filter(piece => piece.color === "w"),
     b: pieces.filter(piece => piece.color === "b")
   };
-  const squares = new Map(pieces.map(piece => [piece.square, piece]));
+  const occupiedSquares = new Set<string>(pieces.map(piece => piece.square));
   const kingWhite = byColor.w.find(piece => piece.type === "k")?.square ?? null;
   const kingBlack = byColor.b.find(piece => piece.type === "k")?.square ?? null;
   const nonKings = pieces.filter(piece => piece.type !== "k");
@@ -76,7 +76,7 @@ export function analyzeEndgame(fen: string): EndgameReport {
     const step = piece.color === "w" ? 1 : -1;
     let pathClear = true;
     for (let r = rank + step; r !== (piece.color === "w" ? 9 : 0); r += step) {
-      if (squares.has(sq(file, r))) { pathClear = false; break; }
+      if (occupiedSquares.has(sq(file, r))) { pathClear = false; break; }
     }
     const promotionMoves = piece.color === "w" ? 8-rank : rank-1;
     const enemyKing = piece.color === "w" ? kingBlack : kingWhite;
