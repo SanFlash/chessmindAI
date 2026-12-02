@@ -638,12 +638,12 @@ export default function App({ compact = false }: { compact?: boolean }) {
             <div className="opponent-subtitle">PRACTICE POSITIONS</div>
             {trainingPlan.exercises.length ? trainingPlan.exercises.map((exercise) => <div className="training-exercise" key={exercise.id}>
               <div className="training-exercise-head"><b>{exercise.moveNumber}{exercise.color === "w" ? "." : "…"} {exercise.phase}</b><span>{exercise.grade} · {exercise.centipawnLoss} cp loss</span></div>
-              <p className="muted">Your reviewed move: <b>{exercise.actualMoveSan}</b>. Think through the position before revealing the engine's first PV move.</p>
+              <p className="muted">Your reviewed move: <b>{exercise.actualMoveSan}</b>. Think through the position before revealing the engine's reference continuation.</p>
               <div className="training-exercise-actions">
                 <button className="small-action" onClick={() => { try { refresh(new Chess(exercise.fen)); setMode("study"); setNotice("Training position loaded — find your candidate move"); } catch { setNotice("This saved training position is invalid"); } }}>Load position</button>
-                <button className="text-button" onClick={() => setRevealedExercises((current) => current.includes(exercise.id) ? current.filter((id) => id !== exercise.id) : [...current, exercise.id])}>{revealedExercises.includes(exercise.id) ? "Hide answer" : "Reveal engine move"}</button>
+                <button className="text-button" onClick={() => setRevealedExercises((current) => current.includes(exercise.id) ? current.filter((id) => id !== exercise.id) : [...current, exercise.id])}>{revealedExercises.includes(exercise.id) ? "Hide answer" : "Reveal engine line"}</button>
               </div>
-              {revealedExercises.includes(exercise.id) && <div className="training-answer">Engine PV first move: <b>{exercise.engineMoveSan}</b><span>Reference move at the review depth; other strong moves may exist.</span></div>}
+              {revealedExercises.includes(exercise.id) && <div className="training-answer">Engine PV continuation: <b>{(exercise.engineLineSan?.length ? exercise.engineLineSan : [exercise.engineMoveSan]).join(" ")}</b><span>Finite-depth reference line at the review depth; other strong continuations may exist.</span></div>}
             </div>) : <p className="muted">No qualifying exercise positions yet. Complete a full-game review with at least one non-best move and an available engine principal variation.</p>}
             <div className="coach-panel">
               <div className="panel-title"><span>ADAPTIVE CHESS COACH</span><span className="tag muted-tag">{coachProgress.streak} DAY STREAK</span></div>
