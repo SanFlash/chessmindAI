@@ -923,7 +923,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
             <div className="panel-title"><span>TACTICAL INTELLIGENCE</span><span className="tag muted-tag">{tacticalFindings.length} FINDINGS</span></div>
             <p className="muted">Board-pattern candidates based on legal position state and attack maps. These are prompts for verification, not claims of forced wins.</p>
             {tacticalFindings.length ? <div className="tactical-list">{tacticalFindings.map((finding) => <div className="tactical-row" key={finding.id}>
-              <div className="tactical-row-head"><b>{finding.motif.replaceAll("-", " ").toUpperCase()}</b><span>{finding.color === "w" ? "WHITE" : "BLACK"}</span></div>
+              <div className="tactical-row-head"><b>{finding.motif.replaceAll("-", " ").toUpperCase()}</b><span>{finding.color === "w" ? "WHITE" : "BLACK"} · {finding.confidence.toUpperCase()}</span></div>
               <div className="tactical-squares">Piece {finding.attacker} → {finding.targets.join(", ")}</div>
               <p>{finding.explanation}</p>
             </div>)}</div> : <div className="empty-state"><Activity size={19}/><b>No tactical candidates detected</b><span>Try a different position or make another move.</span></div>}
