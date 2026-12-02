@@ -79,3 +79,23 @@ export async function loadCoachProgress(): Promise<CoachProgress | null> {
   const raw = localStorage.getItem(COACH_PROGRESS_KEY);
   return raw ? (JSON.parse(raw) as CoachProgress) : null;
 }
+
+
+const OPENING_PRACTICE_PROGRESS_KEY = "chessmind.opening-practice-progress.v1";
+
+export async function saveOpeningPracticeProgress(progress: import("./opening-practice").OpeningPracticeProgress): Promise<void> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    await chrome.storage.local.set({ [OPENING_PRACTICE_PROGRESS_KEY]: progress });
+    return;
+  }
+  localStorage.setItem(OPENING_PRACTICE_PROGRESS_KEY, JSON.stringify(progress));
+}
+
+export async function loadOpeningPracticeProgress(): Promise<import("./opening-practice").OpeningPracticeProgress | null> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    const result = await chrome.storage.local.get(OPENING_PRACTICE_PROGRESS_KEY);
+    return (result[OPENING_PRACTICE_PROGRESS_KEY] as import("./opening-practice").OpeningPracticeProgress | undefined) ?? null;
+  }
+  const raw = localStorage.getItem(OPENING_PRACTICE_PROGRESS_KEY);
+  return raw ? JSON.parse(raw) as import("./opening-practice").OpeningPracticeProgress : null;
+}
