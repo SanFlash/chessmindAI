@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { Activity, ArrowDownUp, Download, RotateCcw, Upload, ShieldCheck, BrainCircuit } from "lucide-react";
 import { ChessBoard } from "./components/ChessBoard";
-import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews, loadCoachProgress, saveCoachProgress, loadOpeningPracticeProgress, saveOpeningPracticeProgress } from "./services/storage";
+import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews, loadCoachProgress, saveCoachProgress, loadOpeningPracticeProgress, saveOpeningPracticeProgress, loadOpeningReviews, saveOpeningReviews } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo, UciScore } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
@@ -13,6 +13,7 @@ import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel
 import { buildTrainingPlan, type TrainingPerspective, type TrainingReviewRecord, type TrainingReviewMove, type TrainingExercise } from "./services/training-intelligence";
 import { buildOpeningInsights, type OpeningLine } from "./services/opening-intelligence";
 import { reviewOpeningMove, type OpeningMoveEngineReview } from "./services/opening-preparation";
+import { buildOpeningPerformanceReport, type OpeningReviewRecord } from "./services/opening-performance";
 import { EMPTY_OPENING_PRACTICE_PROGRESS, recordOpeningRecallAttempt, type OpeningPracticeProgress, type OpeningRecallDrill } from "./services/opening-practice";
 import { EMPTY_COACH_PROGRESS, explainReviewedDecision, puzzleDifficulty, recordPuzzleAttempt, selectAdaptiveExercise, type CoachProgress } from "./services/chess-coach";
 import "./styles.css";
@@ -79,6 +80,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [openingReviewRows, setOpeningReviewRows] = useState<OpeningMoveEngineReview[]>([]);
   const [openingReviewProgress, setOpeningReviewProgress] = useState(0);
   const [openingReviewRunning, setOpeningReviewRunning] = useState(false);
+  const [openingReviewHistory, setOpeningReviewHistory] = useState<OpeningReviewRecord[]>([]);
   const openingReviewRequestRef = useRef(0);
   const reviewRequestRef = useRef(0);
   const engineRef = useRef<StockfishEngine | null>(null);
@@ -137,6 +139,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   useEffect(() => {
     let active = true;
     loadOpeningPracticeProgress().then((saved) => { if (active && saved) setOpeningPracticeProgress(saved); }).catch(() => undefined);
+    loadOpeningReviews().then((saved) => { if (active) setOpeningReviewHistory(saved); }).catch(() => undefined);
     return () => { active = false; };
   }, []);
 
@@ -173,6 +176,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   }, [game, revision]);
   const trainingPlan = useMemo(() => buildTrainingPlan(trainingReviews, trainingPerspective), [trainingReviews, trainingPerspective]);
   const openingInsights = useMemo(() => buildOpeningInsights(opponentGames, selectedOpponent), [opponentGames, selectedOpponent]);
+  const openingPerformance = useMemo(() => buildOpeningPerformanceReport(openingReviewHistory, selectedOpponent), [openingReviewHistory, selectedOpponent]);
   const movePairs = useMemo(() => {
     const pairs: string[][] = [];
     for (let i = 0; i < history.length; i += 2) pairs.push([history[i], history[i + 1] ?? ""]);
@@ -314,7 +318,23 @@ export default function App({ compact = false }: { compact?: boolean }) {
       }
       if (openingReviewRequestRef.current === requestId) {
         setOpeningReviewRunning(false);
-        setNotice("Opening line engine review complete");
+        const record: OpeningReviewRecord = {
+          id: `opening-review-${Date.now()}`,
+          player: selectedOpponent,
+          lineId: line.id,
+          label: line.label,
+          color: line.color,
+          moves: [...line.moves],
+          completedAt: new Date().toISOString(),
+          depth: Math.min(depth, 12),
+          rows: [...rows]
+        };
+        setOpeningReviewHistory((current) => {
+          const next = [...current, record].slice(-100);
+          saveOpeningReviews(next).catch(() => setNotice("Opening review completed, but history could not be saved locally"));
+          return next;
+        });
+        setNotice("Opening line engine review complete · improvement history updated");
       }
     } catch (error) {
       if (openingReviewRequestRef.current !== requestId) return;
