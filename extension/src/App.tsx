@@ -60,6 +60,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [activePuzzle, setActivePuzzle] = useState<TrainingExercise | null>(null);
   const [puzzleStatus, setPuzzleStatus] = useState<"idle" | "active" | "solved">("idle");
   const [puzzleFeedback, setPuzzleFeedback] = useState("");
+  const [puzzlePly, setPuzzlePly] = useState(0);
   const [opponentPgn, setOpponentPgn] = useState("");
   const [opponentReports, setOpponentReports] = useState<OpponentReport[]>([]);
   const [opponentGames, setOpponentGames] = useState<OpponentGame[]>([]);
@@ -166,19 +167,35 @@ export default function App({ compact = false }: { compact?: boolean }) {
       const promotion = piece?.type === "p" && (to.endsWith("8") || to.endsWith("1")) ? "q" : undefined;
       const played = next.move({ from, to, promotion });
       if (activePuzzle && puzzleStatus === "active") {
-        const solved = played.san === activePuzzle.engineMoveSan;
-        const updated = recordPuzzleAttempt(coachProgress, puzzleDifficulty(activePuzzle), solved, new Date().toISOString().slice(0, 10), activePuzzle.id);
-        setCoachProgress(updated);
-        saveCoachProgress(updated).catch(() => setNotice("Puzzle result could not be saved locally"));
-        if (!solved) {
-          setPuzzleFeedback("Not the recorded engine PV first move. Try again; the board position has not changed.");
+        const line = activePuzzle.engineLineSan?.length ? activePuzzle.engineLineSan : [activePuzzle.engineMoveSan];
+        const expectedSan = line[puzzlePly] ?? activePuzzle.engineMoveSan;
+        if (played.san !== expectedSan) {
+          const updated = recordPuzzleAttempt(coachProgress, puzzleDifficulty(activePuzzle), false, new Date().toISOString().slice(0, 10));
+          setCoachProgress(updated);
+          saveCoachProgress(updated).catch(() => setNotice("Puzzle result could not be saved locally"));
+          setPuzzleFeedback(`Not the recorded engine continuation at step ${Math.floor(puzzlePly / 2) + 1}. Try again; the board position has not changed.`);
           setNotice("Puzzle attempt not matched — try another move");
           return;
         }
+        const opponentReply = line[puzzlePly + 1];
+        if (opponentReply) {
+          try { next.move(opponentReply); } catch { /* End the drill safely if a stored PV is no longer replayable. */ }
+        }
+        const nextPlayerPly = puzzlePly + 2;
+        if (line[nextPlayerPly]) {
+          setPuzzlePly(nextPlayerPly);
+          setPuzzleFeedback(`Correct. The engine continuation replies ${opponentReply ?? "with no recorded reply"}. Find the next move in the line.`);
+          refresh(next);
+          setNotice("Correct continuation — find the next move");
+          return;
+        }
+        const updated = recordPuzzleAttempt(coachProgress, puzzleDifficulty(activePuzzle), true, new Date().toISOString().slice(0, 10), activePuzzle.id);
+        setCoachProgress(updated);
+        saveCoachProgress(updated).catch(() => setNotice("Puzzle result could not be saved locally"));
         setPuzzleStatus("solved");
-        setPuzzleFeedback(explainReviewedDecision(activePuzzle.grade, activePuzzle.centipawnLoss, activePuzzle.actualMoveSan, activePuzzle.engineMoveSan));
+        setPuzzleFeedback(explainReviewedDecision(activePuzzle.grade, activePuzzle.centipawnLoss, activePuzzle.actualMoveSan, activePuzzle.engineMoveSan) + " Multi-move continuation completed.");
         refresh(next);
-        setNotice("Puzzle solved — correct engine reference move");
+        setNotice("Puzzle solved — continuation completed");
         return;
       }
       refresh(next);
@@ -255,6 +272,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     try {
       refresh(new Chess(selected.fen));
       setActivePuzzle(selected);
+      setPuzzlePly(0);
       setPuzzleStatus("active");
       setPuzzleFeedback("Find the engine's reference move. Only the recorded principal-variation first move is scored as correct.");
       setMode("study");
@@ -268,6 +286,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setCoachProgress(EMPTY_COACH_PROGRESS);
     saveCoachProgress(EMPTY_COACH_PROGRESS).catch(() => setNotice("Could not reset coach progress"));
     setActivePuzzle(null);
+    setPuzzlePly(0);
     setPuzzleStatus("idle");
     setPuzzleFeedback("Coach progress reset. Completed game reviews remain available.");
     setNotice("Coach progress reset");
@@ -343,20 +362,24 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setReviewState("running");
     setNotice("Reviewing game with Stockfish…");
 
-    const evaluate = async (fen: string): Promise<{ score: UciScore | undefined; bestMoveSan: string | null }> => {
+    const evaluate = async (fen: string): Promise<{ score: UciScore | undefined; bestMoveSan: string | null; bestLineSan: string[] }> => {
       let latest: UciInfo | undefined;
       await engineRef.current!.analyze(fen, Math.min(depth, 12), 1, (info) => {
         if (!latest || (info.depth ?? 0) >= (latest.depth ?? 0)) latest = info;
       });
-      const firstUci = latest?.pv[0];
-      let bestMoveSan: string | null = null;
-      if (firstUci) {
+      const pvPosition = new Chess(fen);
+      const bestLineSan: string[] = [];
+      for (const uci of (latest?.pv ?? []).slice(0, 5)) {
         try {
-          const position = new Chess(fen);
-          bestMoveSan = position.move({ from: firstUci.slice(0, 2), to: firstUci.slice(2, 4), promotion: firstUci[4] }).san;
-        } catch { bestMoveSan = null; }
+          const move = pvPosition.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+          bestLineSan.push(move.san);
+        } catch { break; }
       }
-      return { score: scoreFromWhitePerspective(latest?.score, fen) ?? undefined, bestMoveSan };
+      return {
+        score: scoreFromWhitePerspective(latest?.score, fen) ?? undefined,
+        bestMoveSan: bestLineSan[0] ?? null,
+        bestLineSan
+      };
     };
 
     try {
@@ -390,7 +413,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
         rows.push(row);
         trainingRows.push({
           ply: index + 1, moveNumber, color: move.color, actualMoveSan: applied.san,
-          bestMoveSan: previousEvaluation.bestMoveSan, fen: fenBefore,
+          bestMoveSan: previousEvaluation.bestMoveSan, engineLineSan: previousEvaluation.bestLineSan, fen: fenBefore,
           grade: row.grade, centipawnLoss: row.centipawnLoss
         });
         setReviewRows([...rows]);
@@ -457,7 +480,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
       <div className="workspace">
         <section className="board-column">
           <div className="section-heading"><div><span className="eyebrow">LIVE POSITION</span><h1>Analysis board</h1></div><span className="turn-indicator">{game.turn() === "w" ? "WHITE" : "BLACK"} TO MOVE</span></div>
-          {activePuzzle && <div className="puzzle-banner"><div><b>ADAPTIVE PUZZLE · {puzzleDifficulty(activePuzzle).toUpperCase()}</b><span>{puzzleStatus === "solved" ? "SOLVED" : "YOUR MOVE"}</span></div><p>{puzzleFeedback}</p><div className="puzzle-banner-actions">{puzzleStatus === "solved" && <button className="small-action" onClick={startAdaptivePuzzle}>Next puzzle</button>}<button className="text-button" onClick={() => { setActivePuzzle(null); setPuzzleStatus("idle"); setPuzzleFeedback(""); setNotice("Puzzle mode closed"); }}>Exit puzzle</button></div></div>}
+          {activePuzzle && <div className="puzzle-banner"><div><b>ADAPTIVE PUZZLE · {puzzleDifficulty(activePuzzle).toUpperCase()}</b><span>{puzzleStatus === "solved" ? "SOLVED" : `STEP ${Math.floor(puzzlePly / 2) + 1}`}</span></div><p>{puzzleFeedback}</p><div className="puzzle-banner-actions">{puzzleStatus === "solved" && <button className="small-action" onClick={startAdaptivePuzzle}>Next puzzle</button>}<button className="text-button" onClick={() => { setActivePuzzle(null); setPuzzlePly(0); setPuzzleStatus("idle"); setPuzzleFeedback(""); setNotice("Puzzle mode closed"); }}>Exit puzzle</button></div></div>}
           <div className="board-frame"><ChessBoard game={game} onMove={makeMove} flipped={flipped} lastMove={game.history({ verbose: true }).slice(-1)[0] ?? null}/></div>
           <div className="board-controls">
             <button className="control-button" onClick={undo}><RotateCcw size={15}/> Undo</button>
