@@ -39,7 +39,7 @@ export function buildVariationLines(fen: string, lines: Record<number, UciInfo>)
         depth: info.depth ?? null,
         san,
         uci,
-        firstMove: first ? { from: first.slice(0, 2), to: first.slice(2, 4), ...(first[4] ? { promotion: first[4] } : {}) } : null,
+        firstMove: first ? { from: first.slice(0, 2) as Square, to: first.slice(2, 4) as Square, ...(first[4] ? { promotion: first[4] as PieceSymbol } : {}) } : null,
         resultingFen: first ? (() => {
           const next = new Chess(fen);
           try { next.move({ from: first.slice(0, 2), to: first.slice(2, 4), promotion: first[4] }); return next.fen(); }
