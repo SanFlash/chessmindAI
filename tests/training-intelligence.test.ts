@@ -41,6 +41,7 @@ describe("training intelligence", () => {
     expect(plan.exercises[0].id).toBe("g1:3");
     expect(plan.exercises[0].engineMoveSan).toBe("Bc4");
     expect(plan.exercises[0].engineLineSan).toEqual(["Bc4", "Nf6", "Nc3", "Bb4", "Nf3"]);
+    expect(plan.exercises[1].engineLineSan).toEqual(["d4"]);
   });
 
   it("filters reviews to the selected side", () => {
