@@ -76,3 +76,47 @@
 .opening-drill-answer b {
   color: var(--text, inherit);
 }
+
+
+/* Phase 13 — active opening recall and longitudinal local metrics */
+.opening-practice-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+.opening-practice-summary span {
+  display: grid;
+  gap: 4px;
+  padding: 8px 6px;
+  border: 1px solid #303930;
+  border-radius: 6px;
+  background: #121713;
+  color: #899487;
+  font-size: 8px;
+}
+.opening-practice-summary b {
+  color: #d7c17c;
+  font: 14px Consolas, monospace;
+}
+.opening-practice-entry {
+  display: flex;
+  gap: 7px;
+  margin: 9px 0 5px;
+}
+.opening-practice-entry input {
+  flex: 1;
+  min-width: 0;
+  background: #101411;
+  border: 1px solid #394238;
+  border-radius: 6px;
+  color: #e7e6dc;
+  padding: 7px 9px;
+  font: 10px Consolas, monospace;
+}
+.opening-practice-feedback {
+  margin: 6px 0 8px;
+  color: #a8c99e;
+  font-size: 10px;
+  line-height: 1.5;
+}
