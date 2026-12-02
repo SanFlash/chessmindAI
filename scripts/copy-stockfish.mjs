@@ -1,11 +1,9 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 
 const require = createRequire(import.meta.url);
-const packageJsonPath = require.resolve("stockfish/package.json");
-const packageRoot = dirname(packageJsonPath);
-const engineSource = resolve(packageRoot, "bin");
+const engineSource = resolve(process.cwd(), "node_modules/stockfish/bin");
 const target = resolve(process.cwd(), "extension/public/engine");
 
 await mkdir(target, { recursive: true });
