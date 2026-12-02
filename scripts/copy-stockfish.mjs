@@ -1,7 +1,8 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const engineSource = resolve(process.cwd(), "node_modules/stockfish/bin");
+const packageRoot = resolve(process.cwd(), "node_modules/stockfish");
+const engineSource = resolve(packageRoot, "bin");
 const target = resolve(process.cwd(), "extension/public/engine");
 
 await mkdir(target, { recursive: true });
