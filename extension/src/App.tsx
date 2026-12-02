@@ -6,10 +6,12 @@ import { loadAnalysis, saveAnalysis } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo } from "./services/uci";
 import { formatWhiteScore } from "./services/evaluation";
+import { classifyMove, type MoveReview } from "./services/game-review";
 import "./styles.css";
 
 type Mode = "study" | "post-game";
 type EngineState = "idle" | "loading" | "analyzing" | "complete" | "error";
+type ReviewState = "idle" | "running" | "complete" | "cancelled" | "error";
 
 function scoreText(info: UciInfo | undefined, fen: string): string {
   return formatWhiteScore(info?.score, fen);
@@ -42,6 +44,10 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [engineError, setEngineError] = useState("");
   const [depth, setDepth] = useState(15);
   const [multiPv, setMultiPv] = useState(3);
+  const [reviewState, setReviewState] = useState<ReviewState>("idle");
+  const [reviewRows, setReviewRows] = useState<MoveReview[]>([]);
+  const [reviewProgress, setReviewProgress] = useState(0);
+  const reviewRequestRef = useRef(0);
   const engineRef = useRef<StockfishEngine | null>(null);
   const analysisFenRef = useRef(game.fen());
   const analysisRequestRef = useRef(0);
@@ -197,6 +203,76 @@ export default function App({ compact = false }: { compact?: boolean }) {
     }
   };
 
+  const reviewGame = async () => {
+    const moves = game.history({ verbose: true });
+    if (!moves.length) {
+      setNotice("Import or play a game before starting a full review");
+      return;
+    }
+    if (!engineRef.current) {
+      setReviewState("error");
+      setNotice("Stockfish engine is not ready");
+      return;
+    }
+
+    const requestId = ++reviewRequestRef.current;
+    const sourceFen = game.fen();
+    const replay = new Chess();
+    const rows: MoveReview[] = [];
+    setReviewRows([]);
+    setReviewProgress(0);
+    setReviewState("running");
+    setNotice("Reviewing game with Stockfish…");
+
+    const evaluate = async (fen: string) => {
+      let latest: UciInfo | undefined;
+      await engineRef.current!.analyze(fen, Math.min(depth, 12), 1, (info) => {
+        if (!latest || (info.depth ?? 0) >= (latest.depth ?? 0)) latest = info;
+      });
+      return latest?.score;
+    };
+
+    try {
+      let previousScore = await evaluate(replay.fen());
+      for (let index = 0; index < moves.length; index += 1) {
+        if (reviewRequestRef.current !== requestId) return;
+        if (game.fen() !== sourceFen) {
+          setReviewState("cancelled");
+          return;
+        }
+        const move = moves[index];
+        const applied = replay.move({ from: move.from, to: move.to, promotion: move.promotion });
+        const nextScore = await evaluate(replay.fen());
+        if (reviewRequestRef.current !== requestId) return;
+
+        const row = classifyMove({
+          ply: index + 1,
+          moveNumber: Math.floor(index / 2) + 1,
+          color: move.color,
+          san: applied.san,
+          before: previousScore,
+          after: nextScore,
+          captured: Boolean(applied.captured),
+          givesCheck: replay.isCheck(),
+          isMate: replay.isCheckmate(),
+          promotion: Boolean(applied.promotion)
+        });
+        rows.push(row);
+        setReviewRows([...rows]);
+        setReviewProgress(Math.round(((index + 1) / moves.length) * 100));
+        previousScore = nextScore;
+      }
+      if (reviewRequestRef.current === requestId) {
+        setReviewState("complete");
+        setNotice("Full-game engine review complete");
+      }
+    } catch (error) {
+      if (reviewRequestRef.current !== requestId) return;
+      setReviewState("error");
+      setNotice(error instanceof Error ? error.message : "Game review failed");
+    }
+  };
+
   const openSidePanel = () => {
     if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
       chrome.windows.getCurrent((windowInfo) => {
@@ -256,8 +332,31 @@ export default function App({ compact = false }: { compact?: boolean }) {
 
           <section className="panel">
             <div className="panel-title"><span>STOCKFISH ANALYSIS</span><span className={`tag ${engineState === "error" ? "danger-tag" : "muted-tag"}`}>{engineState.toUpperCase()}</span></div>
-            <div className="engine-controls"><label>Depth<select value={depth} onChange={(event) => setDepth(Number(event.target.value))} disabled={engineState === "analyzing"}><option value={10}>10</option><option value={12}>12</option><option value={15}>15</option><option value={18}>18</option><option value={20}>20</option><option value={22}>22</option></select></label><label>Lines<select value={multiPv} onChange={(event) => setMultiPv(Number(event.target.value))} disabled={engineState === "analyzing"}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option><option value={5}>5</option></select></label><button className="small-action analyze-button" onClick={runAnalysis}>{engineState === "analyzing" ? "Stop analysis" : "Analyze position"}</button></div>
+            <div className="engine-controls"><label>Depth<select value={depth} onChange={(event) => setDepth(Number(event.target.value))} disabled={engineState === "analyzing"}><option value={10}>10</option><option value={12}>12</option><option value={15}>15</option><option value={18}>18</option><option value={20}>20</option><option value={22}>22</option></select></label><label>Lines<select value={multiPv} onChange={(event) => setMultiPv(Number(event.target.value))} disabled={engineState === "analyzing"}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option><option value={5}>5</option></select></label><button className="small-action analyze-button" onClick={runAnalysis} disabled={reviewState === "running"}>{engineState === "analyzing" ? "Stop analysis" : "Analyze position"}</button></div>
             {Object.keys(engineLines).length ? <div className="candidate-list"><p className="muted">Scores are normalized to White's perspective; mate scores remain mate scores.</p>{Object.entries(engineLines).sort(([a],[b]) => Number(a)-Number(b)).map(([index, info]) => <div className="candidate" key={index}><div className="candidate-head"><b>#{index}</b><strong>{scoreText(info, analysisFenRef.current)}</strong><span>DEPTH {info.depth ?? "—"}</span></div><div className="candidate-pv">{pvToSan(analysisFenRef.current, info.pv) || "Waiting for principal variation…"}</div></div>)}</div> : <div className="empty-state"><Activity size={22}/><b>{engineState === "error" ? "Engine unavailable" : "Ready for calculation"}</b><span>Run local Stockfish to calculate candidate moves and principal variations.</span></div>}
+          </section>
+
+          <section className="panel review-panel">
+            <div className="panel-title"><span>FULL-GAME REVIEW</span><span className={`tag ${reviewState === "error" ? "danger-tag" : "muted-tag"}`}>{reviewState.toUpperCase()}</span></div>
+            <p className="muted">Stockfish evaluates the initial position and every resulting position. Move grades are approximate centipawn-loss heuristics, not official ratings.</p>
+            <div className="review-actions">
+              <button className="small-action" onClick={reviewGame} disabled={reviewState === "running" || engineState === "analyzing" || history.length === 0}>{reviewState === "running" ? "Review in progress…" : "Review complete game"}</button>
+              {reviewState === "running" && <span className="review-progress">{reviewProgress}%</span>}
+            </div>
+            {reviewRows.length > 0 && <div className="review-summary">
+              <span><b>{reviewRows.filter((row) => row.grade === "blunder").length}</b> Blunders</span>
+              <span><b>{reviewRows.filter((row) => row.grade === "mistake").length}</b> Mistakes</span>
+              <span><b>{reviewRows.filter((row) => row.grade === "inaccuracy").length}</b> Inaccuracies</span>
+            </div>}
+            {reviewRows.length > 0 && <div className="review-list">
+              {reviewRows.map((row) => <div className="review-row" key={row.ply}>
+                <span className="review-move">{row.moveNumber}{row.color === "w" ? "." : "…"} {row.san}</span>
+                <span className={`grade grade-${row.grade}`}>{row.grade}</span>
+                <span className="review-loss">{row.centipawnLoss === null ? "—" : `${row.centipawnLoss} cp`}</span>
+                <span className="review-tags">{row.tags.join(" · ")}</span>
+              </div>)}
+            </div>}
+            {reviewState === "cancelled" && <p className="muted">Review cancelled because the board position changed.</p>}
           </section>
 
           <section className="panel import-panel">
