@@ -1,4 +1,4 @@
-import { Chess } from "chess.js";
+import { Chess, type PieceSymbol, type Square } from "chess.js";
 import type { UciInfo } from "./uci";
 
 export interface VariationLine {
@@ -7,7 +7,7 @@ export interface VariationLine {
   depth: number | null;
   san: string[];
   uci: string[];
-  firstMove: { from: string; to: string; promotion?: string } | null;
+  firstMove: { from: Square; to: Square; promotion?: PieceSymbol } | null;
   resultingFen: string | null;
   legal: boolean;
 }
