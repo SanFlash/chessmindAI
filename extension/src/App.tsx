@@ -11,6 +11,7 @@ import { detectTactics } from "./services/tactical-analysis";
 import { analyzeEndgame } from "./services/endgame-intelligence";
 import { analyzeStrategicPosition } from "./services/strategic-intelligence";
 import { analyzePositionalDetails } from "./services/positional-details";
+import { analyzeStrategicPlanning } from "./services/strategic-planning";
 import { probeSyzygyTablebase, TablebaseProbeError, type TablebaseResult } from "./services/syzygy-tablebase";
 import { buildVariationLines } from "./services/variation-explorer";
 import { explainPrincipalVariation, type ExplanationLanguage } from "./services/chess-explanations";
@@ -195,6 +196,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const endgameReport = useMemo(() => analyzeEndgame(game.fen()), [game, revision]);
   const strategicReport = useMemo(() => analyzeStrategicPosition(game.fen()), [game, revision]);
   const positionalDetails = useMemo(() => analyzePositionalDetails(game.fen()), [game, revision]);
+  const strategicPlanning = useMemo(() => analyzeStrategicPlanning(game.fen()), [game, revision]);
   const probeCurrentTablebase = useCallback(async () => {
     const fen = game.fen();
     const requestId = ++tablebaseRequestRef.current;
@@ -983,6 +985,23 @@ export default function App({ compact = false }: { compact?: boolean }) {
               </div>
               <div className="strategic-findings">{[...positionalDetails.white.notes.map(note => `White: ${note}`), ...positionalDetails.black.notes.map(note => `Black: ${note}`)].map((note, index) => <p key={index}>{note}</p>)}</div>
               <p className="strategic-caveat">{positionalDetails.caveat}</p>
+            </div>
+            <div className="positional-detail-block strategic-planning-block">
+              <div className="panel-title"><span>STRATEGIC PLANNING & STUDY</span><span className="tag muted-tag">PHASE 23</span></div>
+              <p className="muted">Rule-based plan candidates from the current legal position. Language follows the explanation selector above.</p>
+              <div className="positional-detail-grid">
+                {([["WHITE", strategicPlanning.white], ["BLACK", strategicPlanning.black]] as const).map(([label, side]) => <div className="positional-detail-side" key={label}>
+                  <b>{label}</b>
+                  <span>PAWN BREAKS <strong>{side.pawnBreaks.map(item => item.san).join(", ") || "—"}</strong></span>
+                  <span>WEAK PAWN TARGETS <strong>{side.weakPawns.join(", ") || "—"}</strong></span>
+                  <span>ROOK INVASIONS <strong>{side.rookInvasions.map(item => item.san).join(", ") || "—"}</strong></span>
+                  <span>MINOR PIECES TO REVIEW <strong>{side.improvePieces.map(item => item.square).join(", ") || "—"}</strong></span>
+                  <span>KING / QUEEN WING ACTIVITY <strong>{side.kingSideActivity} / {side.queenSideActivity}</strong></span>
+                  <div className="planning-prompts">{side.plans.map((plan, index) => <p key={index}>{plan}</p>)}</div>
+                  <div className="planning-exercise"><small>STUDY QUESTION</small><p>{explanationLanguage === "hi" ? side.studyPromptHi : side.studyPrompt}</p></div>
+                </div>)}
+              </div>
+              <p className="strategic-caveat">{strategicPlanning.caveat}</p>
             </div>
           </section>
           <section className="panel endgame-panel">
