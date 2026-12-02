@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { Activity, ArrowDownUp, Download, RotateCcw, Upload, ShieldCheck, BrainCircuit } from "lucide-react";
 import { ChessBoard } from "./components/ChessBoard";
-import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews, loadCoachProgress, saveCoachProgress, loadOpeningPracticeProgress, saveOpeningPracticeProgress, loadOpeningReviews, saveOpeningReviews, loadTrainingSchedule, saveTrainingSchedule } from "./services/storage";
+import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews, loadCoachProgress, saveCoachProgress, loadOpeningPracticeProgress, saveOpeningPracticeProgress, loadOpeningReviews, saveOpeningReviews, loadTrainingSchedule, saveTrainingSchedule, loadStrategicDecisions, saveStrategicDecisions } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo, UciScore } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
@@ -13,6 +13,7 @@ import { analyzeStrategicPosition } from "./services/strategic-intelligence";
 import { analyzePositionalDetails } from "./services/positional-details";
 import { analyzeStrategicPlanning } from "./services/strategic-planning";
 import { collectStrategicCandidates, compareStrategicCandidates, type StrategicComparisonReport } from "./services/strategic-comparison";
+import { appendStrategicDecisions, buildStrategicLearningReport, decisionsFromComparison, type StrategicDecisionRecord } from "./services/strategic-learning";
 import { probeSyzygyTablebase, TablebaseProbeError, type TablebaseResult } from "./services/syzygy-tablebase";
 import { buildVariationLines } from "./services/variation-explorer";
 import { explainPrincipalVariation, type ExplanationLanguage } from "./services/chess-explanations";
@@ -62,6 +63,8 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [strategicComparisonState, setStrategicComparisonState] = useState<"idle" | "running" | "complete" | "error">("idle");
   const [strategicComparisonReport, setStrategicComparisonReport] = useState<StrategicComparisonReport | null>(null);
   const [strategicComparisonError, setStrategicComparisonError] = useState("");
+  const [strategicDecisions, setStrategicDecisions] = useState<StrategicDecisionRecord[]>([]);
+  const [strategicSaveMessage, setStrategicSaveMessage] = useState("");
   const [selectedVariationRank, setSelectedVariationRank] = useState(1);
   const [explanationLanguage, setExplanationLanguage] = useState<ExplanationLanguage>("en");
   const [tablebaseState, setTablebaseState] = useState<"idle" | "loading" | "complete" | "error">("idle");
@@ -153,6 +156,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     let active = true;
+    loadStrategicDecisions().then((saved) => { if (active) setStrategicDecisions(saved); }).catch(() => undefined);
     loadOpponentCorpus().then((saved) => { if (active && saved) setOpponentPgn(saved); }).catch(() => undefined);
     return () => { active = false; };
   }, []);
@@ -230,6 +234,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     return detectTactics(game.fen(), lastMove?.before);
   }, [game, revision]);
   const trainingPlan = useMemo(() => buildTrainingPlan(trainingReviews, trainingPerspective), [trainingReviews, trainingPerspective]);
+  const strategicLearningReport = useMemo(() => buildStrategicLearningReport(strategicDecisions), [strategicDecisions]);
   const trainingSchedule = useMemo(() => buildTrainingSchedule(trainingPlan.exercises, trainingScheduleProgress), [trainingPlan.exercises, trainingScheduleProgress]);
   const openingInsights = useMemo(() => buildOpeningInsights(opponentGames, selectedOpponent), [opponentGames, selectedOpponent]);
   const openingPerformance = useMemo(() => buildOpeningPerformanceReport(openingReviewHistory, selectedOpponent), [openingReviewHistory, selectedOpponent]);
@@ -541,6 +546,24 @@ export default function App({ compact = false }: { compact?: boolean }) {
       setEngineState("error");
       setEngineError(error instanceof Error ? error.message : String(error));
       setNotice("Stockfish engine error");
+    }
+  };
+
+  const saveStrategicComparison = async () => {
+    if (!strategicComparisonReport) return;
+    try {
+      const incoming = decisionsFromComparison(game.fen(), strategicComparisonReport);
+      if (!incoming.length) {
+        setStrategicSaveMessage("No comparison rows are available to save.");
+        return;
+      }
+      const updated = appendStrategicDecisions(strategicDecisions, incoming);
+      await saveStrategicDecisions(updated);
+      setStrategicDecisions(updated);
+      setStrategicSaveMessage(`Saved ${incoming.length} strategic decision(s) locally.`);
+      setNotice("Strategic decisions saved to local learning history");
+    } catch {
+      setStrategicSaveMessage("Could not save strategic history. Check local storage availability.");
     }
   };
 
@@ -1087,7 +1110,25 @@ export default function App({ compact = false }: { compact?: boolean }) {
                     <small>{item.moverDeltaCp === null ? item.verdict === "mate-signal" ? "Mate score changed" : "Score unavailable" : `${item.moverDeltaCp > 0 ? "+" : ""}${(item.moverDeltaCp / 100).toFixed(2)} pawns for mover`}</small>
                   </div>)}</div>
                   <p className="strategic-caveat">{strategicComparisonReport.caveat}</p>
+                  <button className="small-action strategic-save-action" onClick={saveStrategicComparison}>Save decisions to learning history</button>
+                  {strategicSaveMessage && <p className="strategic-save-message">{strategicSaveMessage}</p>}
                 </>}
+              </div>
+              <div className="strategic-learning-dashboard">
+                <div className="panel-title"><span>PERSONAL STRATEGIC LEARNING</span><span className="tag muted-tag">PHASE 25</span></div>
+                <p className="muted">{strategicLearningReport.totalDecisions} saved decision(s) · local history · latest 500 retained</p>
+                <div className="strategic-learning-grid">{strategicLearningReport.categories.map(item => <div key={item.category}>
+                  <b>{item.category.replaceAll("-", " ").toUpperCase()}</b>
+                  <span>Saved <strong>{item.attempts}</strong></span>
+                  <span>Favorable / stable / adverse <strong>{item.favorable} / {item.stable} / {item.unfavorable}</strong></span>
+                  <span>Mean mover delta <strong>{item.averageMoverDeltaCp === null ? "—" : `${item.averageMoverDeltaCp > 0 ? "+" : ""}${(item.averageMoverDeltaCp / 100).toFixed(2)} pawns`}</strong></span>
+                </div>)}</div>
+                <div className="strategic-learning-recommendations">{strategicLearningReport.recommendations.map(item => <p key={item.id}><b>{item.title}</b><span>{item.detail}</span></p>)}</div>
+                {strategicLearningReport.latest.length > 0 && <div className="strategic-learning-latest">
+                  <b>LATEST SAVED DECISIONS</b>
+                  {strategicLearningReport.latest.map(item => <div key={item.id}><span>{item.moveSan} · {item.category.replaceAll("-", " ")}</span><strong className={item.verdict}>{item.verdict.replaceAll("-", " ")}</strong><small>{new Date(item.recordedAt).toLocaleString()} · depth {item.depth}</small></div>)}
+                </div>}
+                <p className="strategic-caveat">An adverse engine shift is a study signal, not proof of a mistake or recurring weakness. Scores are bounded-depth comparisons; mate and unavailable scores are excluded from centipawn averages.</p>
               </div>
               <p className="strategic-caveat">{strategicPlanning.caveat}</p>
             </div>
