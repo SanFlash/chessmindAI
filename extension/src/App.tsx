@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { Activity, ArrowDownUp, Download, RotateCcw, Upload, ShieldCheck, BrainCircuit } from "lucide-react";
 import { ChessBoard } from "./components/ChessBoard";
-import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews, loadCoachProgress, saveCoachProgress, loadOpeningPracticeProgress, saveOpeningPracticeProgress, loadOpeningReviews, saveOpeningReviews } from "./services/storage";
+import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews, loadCoachProgress, saveCoachProgress, loadOpeningPracticeProgress, saveOpeningPracticeProgress, loadOpeningReviews, saveOpeningReviews, loadTrainingSchedule, saveTrainingSchedule } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo, UciScore } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
@@ -14,6 +14,7 @@ import { buildTrainingPlan, type TrainingPerspective, type TrainingReviewRecord,
 import { buildOpeningInsights, type OpeningLine } from "./services/opening-intelligence";
 import { reviewOpeningMove, type OpeningMoveEngineReview } from "./services/opening-preparation";
 import { buildOpeningPerformanceReport, type OpeningReviewRecord } from "./services/opening-performance";
+import { buildTrainingSchedule, EMPTY_TRAINING_SCHEDULE, recordScheduledAttempt, type TrainingScheduleProgress } from "./services/training-scheduler";
 import { EMPTY_OPENING_PRACTICE_PROGRESS, recordOpeningRecallAttempt, type OpeningPracticeProgress, type OpeningRecallDrill } from "./services/opening-practice";
 import { EMPTY_COACH_PROGRESS, explainReviewedDecision, puzzleDifficulty, recordPuzzleAttempt, selectAdaptiveExercise, type CoachProgress } from "./services/chess-coach";
 import "./styles.css";
@@ -59,6 +60,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [reviewProgress, setReviewProgress] = useState(0);
   const [trainingReviews, setTrainingReviews] = useState<TrainingReviewRecord[]>([]);
   const [trainingPerspective, setTrainingPerspective] = useState<TrainingPerspective>("both");
+  const [trainingScheduleProgress, setTrainingScheduleProgress] = useState<TrainingScheduleProgress>(EMPTY_TRAINING_SCHEDULE);
   const [revealedExercises, setRevealedExercises] = useState<string[]>([]);
   const [coachProgress, setCoachProgress] = useState<CoachProgress>(EMPTY_COACH_PROGRESS);
   const [activePuzzle, setActivePuzzle] = useState<TrainingExercise | null>(null);
@@ -127,6 +129,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   useEffect(() => {
     let active = true;
     loadTrainingReviews().then((saved) => { if (active) setTrainingReviews(saved); }).catch(() => undefined);
+    loadTrainingSchedule().then((saved) => { if (active) setTrainingScheduleProgress(saved); }).catch(() => undefined);
     return () => { active = false; };
   }, []);
 
@@ -175,6 +178,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     return detectTactics(game.fen(), lastMove?.before);
   }, [game, revision]);
   const trainingPlan = useMemo(() => buildTrainingPlan(trainingReviews, trainingPerspective), [trainingReviews, trainingPerspective]);
+  const trainingSchedule = useMemo(() => buildTrainingSchedule(trainingPlan.exercises, trainingScheduleProgress), [trainingPlan.exercises, trainingScheduleProgress]);
   const openingInsights = useMemo(() => buildOpeningInsights(opponentGames, selectedOpponent), [opponentGames, selectedOpponent]);
   const openingPerformance = useMemo(() => buildOpeningPerformanceReport(openingReviewHistory, selectedOpponent), [openingReviewHistory, selectedOpponent]);
   const movePairs = useMemo(() => {
@@ -193,7 +197,11 @@ export default function App({ compact = false }: { compact?: boolean }) {
         const line = activePuzzle.engineLineSan?.length ? activePuzzle.engineLineSan : [activePuzzle.engineMoveSan];
         const expectedSan = line[puzzlePly] ?? activePuzzle.engineMoveSan;
         if (played.san !== expectedSan) {
-          const updated = recordPuzzleAttempt(coachProgress, puzzleDifficulty(activePuzzle), false, new Date().toISOString().slice(0, 10));
+          const today = new Date().toISOString().slice(0, 10);
+          const scheduleUpdate = recordScheduledAttempt(trainingScheduleProgress, activePuzzle.id, 1, today);
+          setTrainingScheduleProgress(scheduleUpdate);
+          saveTrainingSchedule(scheduleUpdate).catch(() => setNotice("Could not save spaced-repetition progress"));
+          const updated = recordPuzzleAttempt(coachProgress, puzzleDifficulty(activePuzzle), false, today);
           setCoachProgress(updated);
           saveCoachProgress(updated).catch(() => setNotice("Puzzle result could not be saved locally"));
           setPuzzleFeedback(`Not the recorded engine continuation at step ${Math.floor(puzzlePly / 2) + 1}. Try again; the board position has not changed.`);
@@ -220,7 +228,11 @@ export default function App({ compact = false }: { compact?: boolean }) {
           setNotice("Correct continuation — find the next move");
           return;
         }
-        const updated = recordPuzzleAttempt(coachProgress, puzzleDifficulty(activePuzzle), true, new Date().toISOString().slice(0, 10), activePuzzle.id);
+        const today = new Date().toISOString().slice(0, 10);
+        const scheduleUpdate = recordScheduledAttempt(trainingScheduleProgress, activePuzzle.id, 5, today);
+        setTrainingScheduleProgress(scheduleUpdate);
+        saveTrainingSchedule(scheduleUpdate).catch(() => setNotice("Could not save spaced-repetition progress"));
+        const updated = recordPuzzleAttempt(coachProgress, puzzleDifficulty(activePuzzle), true, today, activePuzzle.id);
         setCoachProgress(updated);
         saveCoachProgress(updated).catch(() => setNotice("Puzzle result could not be saved locally"));
         setPuzzleStatus("solved");
@@ -381,6 +393,27 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setOpponentPgn(""); setOpponentReports([]); setOpponentGames([]); setResponsePrediction(null); setResponseBacktest(null); setRevealedOpeningDrills([]); setOpponentSkipped(0); setSelectedOpponent("");
     saveOpponentCorpus("").catch(() => undefined); setNotice("Local opponent corpus cleared");
   };
+  const startScheduledPuzzle = () => {
+    const selected = trainingSchedule.due[0]?.exercise;
+    if (!selected) {
+      setPuzzleFeedback(trainingSchedule.upcoming.length
+        ? `No positions are due today. Your next revision is scheduled for ${trainingSchedule.upcoming[0].dueDate}.`
+        : "No scheduled positions are available. Complete more Stockfish reviews to generate training exercises.");
+      return;
+    }
+    try {
+      refresh(new Chess(selected.fen));
+      setActivePuzzle(selected);
+      setPuzzlePly(0);
+      setPuzzleStatus("active");
+      setPuzzleFeedback("Spaced-repetition session: solve the stored engine continuation. A completed line schedules the next review.");
+      setMode("study");
+      setNotice("Scheduled revision loaded");
+    } catch {
+      setPuzzleFeedback("The scheduled training position could not be loaded.");
+    }
+  };
+
   const startAdaptivePuzzle = () => {
     const selected = selectAdaptiveExercise(trainingPlan.exercises, coachProgress, coachProgress.solvedExerciseIds);
     if (!selected) {
