@@ -14,7 +14,7 @@
 
 ## Project status
 
-The repository now includes a Chromium MV3 extension with a React/TypeScript popup and side panel, chess.js legal-move board, FEN/PGN import and export, local persistence, and a Stockfish.js 19.0.1 lite single-threaded WASM integration. The build copies the pinned engine loader and matching WASM binary into the extension bundle. The dashboard can request depth-limited MultiPV analysis and display engine scores and legal SAN principal variations. Phase 3 adds a full-game review workflow with position-by-position Stockfish evaluation, approximate move-quality grading, progress reporting and verified board-event tags. Phase 4 adds board-pattern candidates for forks, pins, skewers, discovered attacks and loose pieces. Opponent prediction, behavioral profiling, platform integrations and endgame/tablebase features remain unimplemented.
+The repository now includes a Chromium MV3 extension with a React/TypeScript popup and side panel, chess.js legal-move board, FEN/PGN import and export, local persistence, and a Stockfish.js 19.0.1 lite single-threaded WASM integration. The build copies the pinned engine loader and matching WASM binary into the extension bundle. The dashboard can request depth-limited MultiPV analysis and display engine scores and legal SAN principal variations. Phase 3 adds a full-game review workflow with position-by-position Stockfish evaluation, approximate move-quality grading, progress reporting and verified board-event tags. Phase 4 adds board-pattern candidates for forks, pins, skewers, discovered attacks and loose pieces. Phase 6 adds local PGN-based descriptive player profiles, including results, color splits, opening repertoire and first-move tendencies. Move prediction, platform integrations and endgame/tablebase features remain unimplemented.
 
 ## Product vision
 
@@ -41,7 +41,7 @@ Supported workflows are analysis, study, training and post-game review. The exte
 | Engine | Stockfish.js 19 lite single-threaded WASM, UCI worker and depth/MultiPV controls | Initial integration |
 | Position analysis | Candidate moves, evaluation and tactical motif candidates | Phase 4 implemented |
 | Variation explorer | Legal SAN branches, engine-ranked lines and first-move study branching | Phase 5 implemented |
-| Opponent intelligence | Observable tendencies with evidence and confidence | Planned |
+| Opponent intelligence | Local PGN corpus analytics: results, color split, opening and first-move tendencies with sample-size labels | Phase 6 implemented |
 | Move prediction | Calibrated estimates with explicit uncertainty | Planned |
 | Opening/endgame | Opening classification and tablebase integration where available | Planned |
 | Review analytics | Position-by-position Stockfish review, approximate move grading and board-event tags | Phase 3 implemented |
@@ -75,6 +75,12 @@ The tactical panel scans the current position for geometric/attack-map candidate
 These are tactical candidates, not engine-confirmed forced wins. Attack maps do not fully account for pins, exchanges, move order or tactical refutations. The panel explains the evidence and deliberately avoids claiming that a candidate is decisive. Discovered-attack detection requires a previous position, so it is unavailable after importing only a bare FEN.
 
 See [Tactical Analysis Architecture](docs/TACTICAL_ANALYSIS.md) for detection rules and limitations.
+
+## Phase 6 — Opponent intelligence
+
+Import a PGN export or paste multiple games to build local player profiles. The dashboard reports game results, White/Black splits, score rate, average game length, opening labels/ECO, first SAN moves by color and available date range. Invalid games are isolated and counted rather than discarding the whole corpus. Profiles are descriptive only; the sample-size label is not a calibrated prediction or confidence interval.
+
+The raw corpus is stored locally in Chrome storage (or localStorage in browser development). Use **Clear local data** to remove it. See [Opponent Intelligence Architecture](docs/OPPONENT_INTELLIGENCE.md) for parsing rules, denominators and known limitations.
 
 ## Architecture
 
@@ -180,7 +186,7 @@ chessmindAI/
 3. **Full-game review — implemented:** position-by-position engine analysis, approximate move grades, progress and verified board-event tags.
 4. **Tactical intelligence — implemented:** board-pattern candidates for forks, pins, skewers, discovered attacks and loose pieces.
 5. **Variation explorer — implemented:** legality-checked SAN principal variations and first-move study branching.
-6. **Opponent intelligence — planned:** game-data ingestion, observable feature extraction, sample-size handling and profile evidence.
+6. **Opponent intelligence — implemented:** import user-supplied multi-game PGN corpora, build descriptive profiles and retain sample-size caveats.
 7. **Prediction and counterplay — planned:** calibrated probability models, candidate response ranking and legal response trees.
 8. **Release hardening — planned:** accessibility, performance, end-to-end testing, fair-play checks, privacy/security review and packaging.
 
