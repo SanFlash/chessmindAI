@@ -11,7 +11,8 @@ import { detectTactics } from "./services/tactical-analysis";
 import { buildVariationLines } from "./services/variation-explorer";
 import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel, type OpponentGame, type OpponentReport, type ResponsePrediction, type ResponseBacktest } from "./services/opponent-intelligence";
 import { buildTrainingPlan, type TrainingPerspective, type TrainingReviewRecord, type TrainingReviewMove, type TrainingExercise } from "./services/training-intelligence";
-import { buildOpeningInsights } from "./services/opening-intelligence";
+import { buildOpeningInsights, type OpeningLine } from "./services/opening-intelligence";
+import { reviewOpeningMove, type OpeningMoveEngineReview } from "./services/opening-preparation";
 import { EMPTY_OPENING_PRACTICE_PROGRESS, recordOpeningRecallAttempt, type OpeningPracticeProgress, type OpeningRecallDrill } from "./services/opening-practice";
 import { EMPTY_COACH_PROGRESS, explainReviewedDecision, puzzleDifficulty, recordPuzzleAttempt, selectAdaptiveExercise, type CoachProgress } from "./services/chess-coach";
 import "./styles.css";
@@ -74,6 +75,11 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [openingPracticeProgress, setOpeningPracticeProgress] = useState<OpeningPracticeProgress>(EMPTY_OPENING_PRACTICE_PROGRESS);
   const [openingRecallAnswers, setOpeningRecallAnswers] = useState<Record<string, string>>({});
   const [openingRecallFeedback, setOpeningRecallFeedback] = useState<Record<string, string>>({});
+  const [openingReviewLineId, setOpeningReviewLineId] = useState("");
+  const [openingReviewRows, setOpeningReviewRows] = useState<OpeningMoveEngineReview[]>([]);
+  const [openingReviewProgress, setOpeningReviewProgress] = useState(0);
+  const [openingReviewRunning, setOpeningReviewRunning] = useState(false);
+  const openingReviewRequestRef = useRef(0);
   const reviewRequestRef = useRef(0);
   const engineRef = useRef<StockfishEngine | null>(null);
   const analysisFenRef = useRef(game.fen());
@@ -261,6 +267,67 @@ export default function App({ compact = false }: { compact?: boolean }) {
     } catch {
       setNotice("Invalid PGN. Check the game notation and try again.");
     }
+  };
+
+  const reviewOpeningLine = async (line: OpeningLine) => {
+    if (reviewState === "running" || engineState === "analyzing" || engineState === "loading" || openingReviewRunning) {
+      setNotice("Finish or stop the current Stockfish analysis before reviewing an opening line");
+      return;
+    }
+    if (!engineRef.current) {
+      setNotice("Stockfish engine is not ready");
+      return;
+    }
+    const requestId = ++openingReviewRequestRef.current;
+    const replay = new Chess();
+    const rows: OpeningMoveEngineReview[] = [];
+    setOpeningReviewLineId(line.id);
+    setOpeningReviewRows([]);
+    setOpeningReviewProgress(0);
+    setOpeningReviewRunning(true);
+    setNotice("Comparing recorded opening moves with Stockfish…");
+    const evaluate = async (fen: string) => {
+      let latest: UciInfo | undefined;
+      await engineRef.current!.analyze(fen, Math.min(depth, 12), 1, (info) => {
+        if (!latest || (info.depth ?? 0) >= (latest.depth ?? 0)) latest = info;
+      });
+      const bestMoveSan = pvToSan(fen, (latest?.pv ?? []).slice(0, 1)).split(" ")[0] ?? null;
+      return { score: scoreFromWhitePerspective(latest?.score, fen) ?? undefined, bestMoveSan };
+    };
+    try {
+      for (let index = 0; index < line.moves.length; index += 1) {
+        if (openingReviewRequestRef.current !== requestId) return;
+        const fen = replay.fen();
+        const color = replay.turn();
+        const moveNumber = Number(fen.trim().split(/\s+/)[5] ?? 1);
+        const before = await evaluate(fen);
+        if (openingReviewRequestRef.current !== requestId) return;
+        const actual = replay.move(line.moves[index]);
+        const after = await evaluate(replay.fen());
+        if (openingReviewRequestRef.current !== requestId) return;
+        rows.push(reviewOpeningMove({
+          ply: index + 1, moveNumber, color, actualMoveSan: actual.san,
+          bestMoveSan: before.bestMoveSan, fen, beforeScore: before.score, afterScore: after.score
+        }));
+        setOpeningReviewRows([...rows]);
+        setOpeningReviewProgress(Math.round(((index + 1) / line.moves.length) * 100));
+      }
+      if (openingReviewRequestRef.current === requestId) {
+        setOpeningReviewRunning(false);
+        setNotice("Opening line engine review complete");
+      }
+    } catch (error) {
+      if (openingReviewRequestRef.current !== requestId) return;
+      setOpeningReviewRunning(false);
+      setNotice(error instanceof Error ? error.message : "Opening line engine review failed");
+    }
+  };
+
+  const cancelOpeningLineReview = async () => {
+    openingReviewRequestRef.current += 1;
+    await engineRef.current?.stop();
+    setOpeningReviewRunning(false);
+    setNotice("Opening line engine review cancelled");
   };
 
   const submitOpeningRecall = (drill: OpeningRecallDrill) => {
@@ -572,6 +639,18 @@ export default function App({ compact = false }: { compact?: boolean }) {
                         setNotice("Recorded opening line loaded on the study board");
                       } catch { setNotice("This PGN line cannot be replayed from the standard starting position"); }
                     }}>Load line on board</button>
+                    <button className="small-action opening-engine-review-button" disabled={Boolean(activePuzzle) || openingReviewRunning || reviewState === "running" || engineState === "analyzing" || engineState === "loading"} onClick={() => reviewOpeningLine(line)}>Review with Stockfish</button>
+                    {openingReviewLineId === line.id && <div className="opening-engine-results">
+                      <div className="opening-engine-progress"><span>{openingReviewRunning ? "ENGINE REVIEW RUNNING" : "ENGINE REVIEW RESULTS"}</span><b>{openingReviewProgress}%</b></div>
+                      {openingReviewRows.map((row) => <div className="opening-engine-row" key={row.ply}>
+                        <span>{row.moveNumber}{row.color === "w" ? "." : "..."} {row.actualMoveSan}</span>
+                        <span>Best: {row.bestMoveSan ?? "Unavailable"}</span>
+                        <b className={"grade grade-" + row.grade}>{row.grade}</b>
+                        <small>{row.centipawnLoss === null ? "Unrated" : row.centipawnLoss + " cp loss"}</small>
+                      </div>)}
+                      {openingReviewRunning && <button className="text-button" onClick={cancelOpeningLineReview}>Cancel engine review</button>}
+                      <p className="muted">Stockfish comparison at depth {Math.min(depth, 12)}. Move grades are approximate evaluation-loss heuristics, not opening-theory verdicts.</p>
+                    </div>}
                   </div>)}</div> : <p className="muted">No opening move sequences were found for this player.</p>}
                   <div className="opponent-subtitle">OPENING RECALL DRILLS · MOVE FIVE</div>
                   <p className="muted">Repeated four-move prefixes with the player's recorded fifth move. Enter SAN notation from memory; any move recorded in this repeated position is accepted.</p>
