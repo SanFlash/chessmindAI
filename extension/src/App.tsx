@@ -259,6 +259,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setOpponentGames(parsed.games);
     setResponsePrediction(null);
     setResponseBacktest(null);
+    setRevealedOpeningDrills([]);
     setOpponentSkipped(parsed.skipped);
     setSelectedOpponent(parsed.reports[0]?.player ?? "");
     saveOpponentCorpus(opponentPgn).then(() => setNotice("Opponent corpus analyzed: " + parsed.games.length + " games")).catch(() => setNotice("Analysis complete, but local corpus could not be saved"));
@@ -272,7 +273,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   };
 
   const clearOpponentCorpus = () => {
-    setOpponentPgn(""); setOpponentReports([]); setOpponentGames([]); setResponsePrediction(null); setResponseBacktest(null); setOpponentSkipped(0); setSelectedOpponent("");
+    setOpponentPgn(""); setOpponentReports([]); setOpponentGames([]); setResponsePrediction(null); setResponseBacktest(null); setRevealedOpeningDrills([]); setOpponentSkipped(0); setSelectedOpponent("");
     saveOpponentCorpus("").catch(() => undefined); setNotice("Local opponent corpus cleared");
   };
   const startAdaptivePuzzle = () => {
@@ -288,7 +289,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
       setActivePuzzle(selected);
       setPuzzlePly(0);
       setPuzzleStatus("active");
-      setPuzzleFeedback("Find the engine's reference move. Only the recorded principal-variation first move is scored as correct.");
+      setPuzzleFeedback("Find the first move in the stored engine continuation. The recorded opponent replies will play automatically.");
       setMode("study");
       setNotice("Adaptive puzzle loaded — make your move on the board");
     } catch {
