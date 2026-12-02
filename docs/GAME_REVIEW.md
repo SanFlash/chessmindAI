@@ -38,6 +38,6 @@ Captures, checks, promotions and checkmate are detected from the replayed legal 
 
 - Full-game review evaluates the initial position plus every ply, so a long game requires many Stockfish searches.
 - Review depth is capped at 12 to limit browser workload.
-- Changing the board stops the active search and marks the review cancelled.
+- The user can cancel an active review; changing the board also stops the active search and marks the review cancelled.
 - Only the imported/current mainline is reviewed. Side variations and clock data are not evaluated.
 - A missing engine score yields an unrated move rather than an invented grade.
