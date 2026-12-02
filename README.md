@@ -59,6 +59,7 @@ Supported workflows are analysis, study, training and post-game review. The exte
 | Strategic planning | Pawn-break candidates, weak-pawn targets, rook invasion routes, piece activity and bilingual study prompts | Phase 23 implemented (heuristic) |
 | Strategic candidate validation | Bounded Stockfish comparison of legal strategic candidates against root evaluation | Phase 24 implemented (engine-backed; search-depth limited) |
 | Personalized strategic learning | Explicit local decision history, category summaries and repeated adverse-shift study prompts | Phase 25 implemented (bounded-depth evidence; local-only) |
+| Adaptive strategic training | Legal closed-set replay exercises from saved candidate comparisons, answer feedback and local progress tracking | Phase 26 implemented (saved candidate set only; local-only) |
 
 ## Phase 3 — Full-game engine review
 
@@ -272,3 +273,10 @@ No license has been selected yet. Until a license is added and reviewed, all rig
 After a completed Phase 24 comparison, explicitly save its rows to build a local strategic decision history. The dashboard tracks pawn-break, rook-invasion and minor-piece-development comparisons, including favorable/stable/adverse counts and average mover-perspective centipawn deltas where scores are numeric. It recommends focused replay only after at least two adverse comparisons in a category and otherwise asks for a broader sample. The latest 500 records are retained locally; no cloud account or external service is used.
 
 An adverse shift is not proof of a mistake or a recurring weakness. Comparisons use separate bounded-depth searches and remain subject to search noise, horizon effects, candidate selection bias and opponent replies. Mate and unavailable scores are excluded from numeric averages. See [Strategic Learning & Decision History](docs/STRATEGIC_LEARNING.md).
+
+
+## Phase 26 — Strategic pattern recognition & adaptive training
+
+Phase 26 groups saved decision records by exact root FEN and search depth, then creates a replay exercise only when at least two distinct candidates have legal moves and numeric mover-perspective centipawn deltas. Candidate labels are shown without verdicts; the answer is the highest-scoring option within that saved set. Attempts, correct answers, per-exercise streaks and accuracy are persisted locally. A replay position can be loaded onto the board for further analysis.
+
+This is not a full legal-move puzzle: candidates are limited to those previously saved. The selected answer is not asserted to be best among all legal moves. The underlying comparisons remain bounded-depth engine estimates. See [Strategic Pattern Recognition & Adaptive Training](docs/STRATEGIC_TRAINING.md).
