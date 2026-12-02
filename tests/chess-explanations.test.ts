@@ -18,7 +18,7 @@ describe("Stockfish principal-variation explanations", () => {
 
   it("identifies a check delivered by the principal move", () => {
     const fen = "4k3/8/8/8/8/8/4R3/4K3 w - - 0 1";
-    const result = explainPrincipalVariation({ fen, pv: ["e2e8"], rank: 1 });
+    const result = explainPrincipalVariation({ fen, pv: ["e2e7"], rank: 1 });
     expect(result?.facts.some((fact) => fact.kind === "check" || fact.kind === "mate")).toBe(true);
   });
 
