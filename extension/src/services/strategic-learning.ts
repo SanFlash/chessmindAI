@@ -47,7 +47,7 @@ export function decisionsFromComparison(
   recordedAt = new Date().toISOString()
 ): StrategicDecisionRecord[] {
   const sideToMove = rootFen.split(" ")[1] === "b" ? "b" : "w";
-  return report.comparisons.map((item, index) => ({
+  return report.comparisons.map((item) => ({
     id: `${rootFen}|${item.candidate.uci}|${report.depth}|${report.rootScore ? `${report.rootScore.kind}:${report.rootScore.value}` : "na"}|${item.score ? `${item.score.kind}:${item.score.value}` : "na"}`,
     recordedAt,
     rootFen,
