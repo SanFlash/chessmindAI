@@ -57,7 +57,7 @@ export interface PgnCorpusResult {
 export function parsePgnCorpus(source: string): PgnCorpusResult {
   const text = source.replace(/^\uFEFF/, "").trim();
   if (!text) return { games: [], reports: [], skipped: 0 };
-  const starts = [...text.matchAll(/^\[Event\s/m)].map((match) => match.index ?? 0);
+  const starts = [...text.matchAll(/^\[Event\s/gm)].map((match) => match.index ?? 0);
   const chunks = starts.length > 1
     ? starts.map((start, index) => text.slice(start, starts[index + 1] ?? text.length).trim()).filter(Boolean)
     : [text];
