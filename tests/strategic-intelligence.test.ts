@@ -3,7 +3,7 @@ import { analyzeStrategicPosition } from "../extension/src/services/strategic-in
 
 describe("strategic intelligence", () => {
   it("identifies doubled pawns and isolated pawn structure", () => {
-    const report = analyzeStrategicPosition("4k3/8/8/8/8/8/3P4/3P3K w - - 0 1");
+    const report = analyzeStrategicPosition("4k3/8/8/8/3P4/2P5/3P4/7K w - - 0 1");
     expect(report.white.pawns.doubled).toContain("d2");
     expect(report.white.pawns.isolated).toEqual([]);
     const isolated = analyzeStrategicPosition("4k3/8/8/8/8/8/P7/4K3 w - - 0 1");
