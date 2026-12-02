@@ -56,7 +56,9 @@ Supported workflows are analysis, study, training and post-game review. The exte
 | Advanced tactical patterns | Double checks, overloaded defenders, removal-of-defender and clearance candidates | Phase 18 implemented |
 | Chess coach | Adaptive replay puzzles, PV-first-move validation, local progress and streak counters | Phase 10 implemented |
 | Explanation service | Structured, engine-grounded explanations in English and Hindi | Phase 17 implemented |
-| Strategic planning | Pawn-break candidates, weak-pawn targets, rook invasion routes, piece activity and bilingual study prompts | Phase 23 implemented (heuristic) |\n| Strategic candidate validation | Bounded Stockfish comparison of legal strategic candidates against root evaluation | Phase 24 implemented (engine-backed; search-depth limited) |\n| Personalized strategic learning | Explicit local decision history, category summaries and repeated adverse-shift study prompts | Phase 25 implemented (bounded-depth evidence; local-only) |
+| Strategic planning | Pawn-break candidates, weak-pawn targets, rook invasion routes, piece activity and bilingual study prompts | Phase 23 implemented (heuristic) |
+| Strategic candidate validation | Bounded Stockfish comparison of legal strategic candidates against root evaluation | Phase 24 implemented (engine-backed; search-depth limited) |
+| Personalized strategic learning | Explicit local decision history, category summaries and repeated adverse-shift study prompts | Phase 25 implemented (bounded-depth evidence; local-only) |
 
 ## Phase 3 — Full-game engine review
 
