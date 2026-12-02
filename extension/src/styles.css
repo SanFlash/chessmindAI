@@ -120,3 +120,47 @@
   font-size: 10px;
   line-height: 1.5;
 }
+
+
+/* Phase 14 — Stockfish-backed opening preparation results */
+.opening-engine-review-button {
+  margin: 8px 0 2px;
+}
+.opening-engine-results {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #3a4438;
+  border-radius: 8px;
+  background: #101612;
+}
+.opening-engine-progress {
+  display: flex;
+  justify-content: space-between;
+  color: #cbb578;
+  font: 9px Consolas, monospace;
+}
+.opening-engine-progress b {
+  color: #a8c99e;
+}
+.opening-engine-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 7px;
+  border-radius: 5px;
+  background: #171d18;
+  color: #cbd1c4;
+  font: 9px Consolas, monospace;
+}
+.opening-engine-row small {
+  color: #9ba493;
+  white-space: nowrap;
+}
+@media(max-width:480px) {
+  .opening-engine-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
