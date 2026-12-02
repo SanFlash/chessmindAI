@@ -99,3 +99,25 @@ export async function loadOpeningPracticeProgress(): Promise<import("./opening-p
   const raw = localStorage.getItem(OPENING_PRACTICE_PROGRESS_KEY);
   return raw ? JSON.parse(raw) as import("./opening-practice").OpeningPracticeProgress : null;
 }
+
+
+const OPENING_REVIEWS_KEY = "chessmind.opening-reviews.v1";
+const MAX_OPENING_REVIEWS = 100;
+
+export async function saveOpeningReviews(records: import("./opening-performance").OpeningReviewRecord[]): Promise<void> {
+  const bounded = records.slice(-MAX_OPENING_REVIEWS);
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    await chrome.storage.local.set({ [OPENING_REVIEWS_KEY]: bounded });
+    return;
+  }
+  localStorage.setItem(OPENING_REVIEWS_KEY, JSON.stringify(bounded));
+}
+
+export async function loadOpeningReviews(): Promise<import("./opening-performance").OpeningReviewRecord[]> {
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    const result = await chrome.storage.local.get(OPENING_REVIEWS_KEY);
+    return (result[OPENING_REVIEWS_KEY] as import("./opening-performance").OpeningReviewRecord[] | undefined) ?? [];
+  }
+  const raw = localStorage.getItem(OPENING_REVIEWS_KEY);
+  return raw ? JSON.parse(raw) as import("./opening-performance").OpeningReviewRecord[] : [];
+}
