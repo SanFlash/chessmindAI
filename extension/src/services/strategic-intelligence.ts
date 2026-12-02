@@ -1,4 +1,4 @@
-import { Chess, type Color, type PieceSymbol, type Square } from "chess.js";
+import { Chess, type Color, type Square } from "chess.js";
 
 export interface PawnStructure {
   doubled: Square[];
