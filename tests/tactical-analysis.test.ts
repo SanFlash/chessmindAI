@@ -3,8 +3,8 @@ import { detectTactics } from "../extension/src/services/tactical-analysis";
 
 describe("tactical motif candidates", () => {
   it("finds a knight fork candidate attacking king and queen", () => {
-    const findings = detectTactics("4k3/8/8/5q2/8/4N3/8/4K3 w - - 0 1");
-    expect(findings.some((item) => item.motif === "fork-candidate" && item.attacker === "e3" && item.targets.includes("e8") && item.targets.includes("f5"))).toBe(true);
+    const findings = detectTactics("8/5k2/3N4/5q2/8/8/8/K7 w - - 0 1");
+    expect(findings.some((item) => item.motif === "fork-candidate" && item.attacker === "d6" && item.targets.includes("f7") && item.targets.includes("f5"))).toBe(true);
   });
 
   it("finds an absolute rook pin on a king line", () => {
