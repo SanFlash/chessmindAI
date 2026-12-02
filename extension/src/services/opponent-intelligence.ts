@@ -1,147 +1,51 @@
 import { Chess } from "chess.js";
-
-export interface OpponentGame {
-  white: string;
-  black: string;
-  result: "1-0" | "0-1" | "1/2-1/2" | "*";
-  date: string | null;
-  eco: string | null;
-  opening: string | null;
-  plies: number;
-  whiteFirstMove: string | null;
-  blackFirstMove: string | null;
+export interface OpponentMoveObservation { positionKey:string; player:string; color:"w"|"b"; san:string; uci:string; moveNumber:number; }
+export interface OpponentGame { white:string; black:string; result:"1-0"|"0-1"|"1/2-1/2"|"*"; date:string|null; eco:string|null; opening:string|null; plies:number; whiteFirstMove:string|null; blackFirstMove:string|null; observations:OpponentMoveObservation[]; }
+export interface OpeningTendency { name:string; eco:string|null; games:number; wins:number; draws:number; losses:number; percentage:number; }
+export interface FirstMoveTendency { move:string; games:number; percentage:number; }
+export interface OpponentReport { player:string; games:number; whiteGames:number; blackGames:number; wins:number; draws:number; losses:number; decisiveGames:number; winRate:number|null; scoreRate:number; averagePlies:number; openings:OpeningTendency[]; firstMoves:{white:FirstMoveTendency[];black:FirstMoveTendency[]}; confidence:"insufficient"|"low"|"moderate"|"strong"; confidenceLabel:string; dateRange:{from:string|null;to:string|null}; }
+export interface PgnCorpusResult { games:OpponentGame[]; reports:OpponentReport[]; skipped:number; }
+export interface ResponseCandidate { san:string; uci:string; games:number; wins:number; draws:number; losses:number; percentage:number; scoreRate:number|null; sampleSize:"single"|"limited"|"observed"; }
+export interface ResponsePrediction { player:string; positionKey:string; observations:number; candidates:ResponseCandidate[]; message:string; }
+export function positionKey(fen:string):string { const fields=fen.trim().split(/\s+/); if(fields.length<4) throw new Error("Invalid FEN: expected at least four fields"); return fields.slice(0,4).join(" "); }
+export function parsePgnCorpus(source:string):PgnCorpusResult {
+ const text=source.replace(/^\uFEFF/,"").trim(); if(!text)return {games:[],reports:[],skipped:0};
+ const starts=[...text.matchAll(/^\[Event\s/gm)].map(m=>m.index??0);
+ const chunks=starts.length>1?starts.map((s,i)=>text.slice(s,starts[i+1]??text.length).trim()).filter(Boolean):[text];
+ const games:OpponentGame[]=[]; let skipped=0;
+ for(const chunk of chunks)try{
+  const chess=new Chess(); chess.loadPgn(chunk); const h=chess.getHeaders(); const history=chess.history({verbose:true});
+  const white=h.White?.trim()||"Unknown", black=h.Black?.trim()||"Unknown";
+  const raw=h.Result??(chess.isDraw()?"1/2-1/2":"*");
+  const result=raw==="1-0"||raw==="0-1"||raw==="1/2-1/2"?raw:"*";
+  const observations=history.map((m,i)=>({positionKey:positionKey(m.before),player:m.color==="w"?white:black,color:m.color,san:m.san,uci:m.from+m.to+(m.promotion??""),moveNumber:Math.floor(i/2)+1}));
+  games.push({white,black,result,date:h.Date&&!h.Date.includes("?")?h.Date:null,eco:h.ECO||null,opening:h.Opening||h.Variation||null,plies:history.length,whiteFirstMove:history[0]?.san??null,blackFirstMove:history[1]?.san??null,observations});
+ }catch{skipped++;}
+ return {games,reports:buildOpponentReports(games),skipped};
 }
-
-export interface OpeningTendency {
-  name: string;
-  eco: string | null;
-  games: number;
-  wins: number;
-  draws: number;
-  losses: number;
-  percentage: number;
+export function predictObservedResponses(games:OpponentGame[],player:string,fen:string,limit=5):ResponsePrediction {
+ const key=positionKey(fen), who=player.trim().toLocaleLowerCase();
+ const seen=games.flatMap(g=>g.observations.filter(o=>o.player.toLocaleLowerCase()===who&&o.positionKey===key).map(o=>({...o,result:g.result,isWhite:g.white.toLocaleLowerCase()===who})));
+ const map=new Map<string,{san:string;uci:string;games:number;wins:number;draws:number;losses:number}>();
+ for(const o of seen){const x=map.get(o.uci)??{san:o.san,uci:o.uci,games:0,wins:0,draws:0,losses:0};x.games++;if(o.result!=="*"){if(o.result==="1/2-1/2")x.draws++;else if((o.result==="1-0")===o.isWhite)x.wins++;else x.losses++;}map.set(o.uci,x);}
+ const candidates=[...map.values()].map(x=>{const n=x.wins+x.draws+x.losses;return {...x,percentage:seen.length?Math.round(x.games/seen.length*100):0,scoreRate:n?Math.round((x.wins+x.draws/2)/n*100):null,sampleSize:(x.games===1?"single":seen.length<5?"limited":"observed") as ResponseCandidate["sampleSize"]};}).sort((a,b)=>b.games-a.games||a.san.localeCompare(b.san)).slice(0,Math.max(1,limit));
+ return {player,positionKey:key,observations:seen.length,candidates,message:!seen.length?"No matching position was found in the supplied games.":seen.length<5?"Limited evidence: this position appeared fewer than five times in the supplied games.":"Observed frequencies from supplied games; not a calibrated prediction of the opponent's next move."};
 }
-
-export interface FirstMoveTendency {
-  move: string;
-  games: number;
-  percentage: number;
-}
-
-export interface OpponentReport {
-  player: string;
-  games: number;
-  whiteGames: number;
-  blackGames: number;
-  wins: number;
-  draws: number;
-  losses: number;
-  decisiveGames: number;
-  winRate: number | null;
-  scoreRate: number;
-  averagePlies: number;
-  openings: OpeningTendency[];
-  firstMoves: { white: FirstMoveTendency[]; black: FirstMoveTendency[] };
-  confidence: "insufficient" | "low" | "moderate" | "strong";
-  confidenceLabel: string;
-  dateRange: { from: string | null; to: string | null };
-}
-
-export interface PgnCorpusResult {
-  games: OpponentGame[];
-  reports: OpponentReport[];
-  skipped: number;
-}
-
-/** Parse a multi-game PGN export. Each game is isolated so one malformed record cannot hide the rest. */
-export function parsePgnCorpus(source: string): PgnCorpusResult {
-  const text = source.replace(/^\uFEFF/, "").trim();
-  if (!text) return { games: [], reports: [], skipped: 0 };
-  const starts = [...text.matchAll(/^\[Event\s/gm)].map((match) => match.index ?? 0);
-  const chunks = starts.length > 1
-    ? starts.map((start, index) => text.slice(start, starts[index + 1] ?? text.length).trim()).filter(Boolean)
-    : [text];
-  const games: OpponentGame[] = [];
-  let skipped = 0;
-
-  for (const chunk of chunks) {
-    try {
-      const chess = new Chess();
-      chess.loadPgn(chunk);
-      const headers = chess.getHeaders();
-      const history = chess.history();
-      const resultText = headers.Result ?? (chess.isCheckmate() || chess.isDraw() ? (chess.isDraw() ? "1/2-1/2" : "*") : "*");
-      const result = resultText === "1-0" || resultText === "0-1" || resultText === "1/2-1/2" ? resultText : "*";
-      games.push({
-        white: headers.White?.trim() || "Unknown",
-        black: headers.Black?.trim() || "Unknown",
-        result,
-        date: headers.Date && !headers.Date.includes("?") ? headers.Date : null,
-        eco: headers.ECO || null,
-        opening: headers.Opening || headers["Variation"] || null,
-        plies: history.length,
-        whiteFirstMove: history[0] ?? null,
-        blackFirstMove: history[1] ?? null
-      });
-    } catch {
-      skipped += 1;
-    }
+export function buildOpponentReports(games:OpponentGame[]):OpponentReport[]{
+ const names=new Map<string,string>(); for(const g of games){if(g.white!=="Unknown")names.set(g.white.toLocaleLowerCase(),g.white);if(g.black!=="Unknown")names.set(g.black.toLocaleLowerCase(),g.black);}
+ return [...names.entries()].map(([key,player])=>{
+  const played=games.filter(g=>g.white.toLocaleLowerCase()===key||g.black.toLocaleLowerCase()===key);
+  let wins=0,draws=0,losses=0,whiteGames=0,blackGames=0,totalPlies=0;
+  const om=new Map<string,{name:string;eco:string|null;games:number;wins:number;draws:number;losses:number}>(), fw=new Map<string,number>(),fb=new Map<string,number>();
+  const dates=played.map(g=>g.date).filter((d):d is string=>Boolean(d)).sort();
+  for(const g of played){const white=g.white.toLocaleLowerCase()===key;const r=g.result==="*"?"unknown":g.result==="1/2-1/2"?"draw":(g.result==="1-0")===white?"win":"loss";
+   if(white)whiteGames++;else blackGames++;if(r==="win")wins++;else if(r==="draw")draws++;else if(r==="loss")losses++;totalPlies+=g.plies;
+   const name=g.opening||(g.eco? "ECO "+g.eco:"Unclassified opening"), k=(g.eco??"")+"| "+name, e=om.get(k)??{name,eco:g.eco,games:0,wins:0,draws:0,losses:0};e.games++;if(r==="win")e.wins++;else if(r==="draw")e.draws++;else if(r==="loss")e.losses++;om.set(k,e);
+   const first=white?g.whiteFirstMove:g.blackFirstMove;if(first){const m=white?fw:fb;m.set(first,(m.get(first)??0)+1);}
   }
-  return { games, reports: buildOpponentReports(games), skipped };
-}
-
-export function buildOpponentReports(games: OpponentGame[]): OpponentReport[] {
-  const names = new Map<string, string>();
-  for (const game of games) {
-    if (game.white !== "Unknown") names.set(game.white.toLocaleLowerCase(), game.white);
-    if (game.black !== "Unknown") names.set(game.black.toLocaleLowerCase(), game.black);
-  }
-  return [...names.entries()].map(([key, player]) => {
-    const played = games.filter((game) => game.white.toLocaleLowerCase() === key || game.black.toLocaleLowerCase() === key);
-    let wins = 0, draws = 0, losses = 0, whiteGames = 0, blackGames = 0, totalPlies = 0;
-    const openingMap = new Map<string, { name: string; eco: string | null; games: number; wins: number; draws: number; losses: number }>();
-    const firstWhite = new Map<string, number>();
-    const firstBlack = new Map<string, number>();
-    const dates = played.map((game) => game.date).filter((date): date is string => Boolean(date)).sort();
-    for (const game of played) {
-      const isWhite = game.white.toLocaleLowerCase() === key;
-      const result = game.result === "*" ? "unknown" : game.result === "1/2-1/2" ? "draw" :
-        (game.result === "1-0") === isWhite ? "win" : "loss";
-      if (isWhite) whiteGames++; else blackGames++;
-      if (result === "win") wins++; else if (result === "draw") draws++; else if (result === "loss") losses++;
-      totalPlies += game.plies;
-      const openingName = game.opening || (game.eco ? `ECO ${game.eco}` : "Unclassified opening");
-      const openingKey = `${game.eco ?? ""}| ${openingName}`;
-      const entry = openingMap.get(openingKey) ?? { name: openingName, eco: game.eco, games: 0, wins: 0, draws: 0, losses: 0 };
-      entry.games++;
-      if (result === "win") entry.wins++; else if (result === "draw") entry.draws++; else if (result === "loss") entry.losses++;
-      openingMap.set(openingKey, entry);
-      const first = isWhite ? game.whiteFirstMove : game.blackFirstMove;
-      if (first) {
-        const bucket = isWhite ? firstWhite : firstBlack;
-        bucket.set(first, (bucket.get(first) ?? 0) + 1);
-      }
-    }
-    const knownResults = wins + draws + losses;
-    const toTendencies = (map: Map<string, number>): FirstMoveTendency[] => [...map.entries()]
-      .map(([move, count]) => ({ move, games: count, percentage: Math.round(count / Math.max(1, played.length) * 100) }))
-      .sort((a, b) => b.games - a.games || a.move.localeCompare(b.move)).slice(0, 5);
-    const openings = [...openingMap.values()].map((item) => ({
-      ...item,
-      percentage: Math.round(item.games / Math.max(1, played.length) * 100)
-    })).sort((a, b) => b.games - a.games || a.name.localeCompare(b.name)).slice(0, 6);
-    const confidence: OpponentReport["confidence"] = played.length < 3 ? "insufficient" : played.length < 10 ? "low" : played.length < 30 ? "moderate" : "strong";
-    return {
-      player, games: played.length, whiteGames, blackGames, wins, draws, losses,
-      decisiveGames: wins + losses,
-      winRate: wins + losses ? Math.round(wins / (wins + losses) * 100) : null,
-      scoreRate: knownResults ? Math.round((wins + draws / 2) / knownResults * 100) : 0,
-      averagePlies: played.length ? Math.round(totalPlies / played.length) : 0,
-      openings,
-      firstMoves: { white: toTendencies(firstWhite), black: toTendencies(firstBlack) },
-      confidence,
-      confidenceLabel: confidence === "insufficient" ? "Insufficient sample" : confidence === "low" ? "Low confidence" : confidence === "moderate" ? "Preliminary pattern" : "Stronger descriptive sample",
-      dateRange: { from: dates[0] ?? null, to: dates[dates.length - 1] ?? null }
-    };
-  }).sort((a, b) => b.games - a.games || a.player.localeCompare(b.player));
+  const tendencies=(m:Map<string,number>)=>[...m].map(([move,n])=>({move,games:n,percentage:Math.round(n/Math.max(1,played.length)*100)})).sort((a,b)=>b.games-a.games||a.move.localeCompare(b.move)).slice(0,5);
+  const openings=[...om.values()].map(x=>({...x,percentage:Math.round(x.games/Math.max(1,played.length)*100)})).sort((a,b)=>b.games-a.games||a.name.localeCompare(b.name)).slice(0,6);
+  const confidence:OpponentReport["confidence"]=played.length<3?"insufficient":played.length<10?"low":played.length<30?"moderate":"strong", known=wins+draws+losses;
+  return {player,games:played.length,whiteGames,blackGames,wins,draws,losses,decisiveGames:wins+losses,winRate:wins+losses?Math.round(wins/(wins+losses)*100):null,scoreRate:known?Math.round((wins+draws/2)/known*100):0,averagePlies:played.length?Math.round(totalPlies/played.length):0,openings,firstMoves:{white:tendencies(fw),black:tendencies(fb)},confidence,confidenceLabel:confidence==="insufficient"?"Insufficient sample":confidence==="low"?"Low confidence":confidence==="moderate"?"Preliminary pattern":"Stronger descriptive sample",dateRange:{from:dates[0]??null,to:dates[dates.length-1]??null}};
+ }).sort((a,b)=>b.games-a.games||a.player.localeCompare(b.player));
 }
