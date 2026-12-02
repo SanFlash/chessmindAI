@@ -8,6 +8,7 @@ import type { UciInfo } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
 import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
+import { buildVariationLines } from "./services/variation-explorer";
 import "./styles.css";
 
 type Mode = "study" | "post-game";
@@ -43,6 +44,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [engineLines, setEngineLines] = useState<Record<number, UciInfo>>({});
   const [engineBestMove, setEngineBestMove] = useState("—");
   const [engineError, setEngineError] = useState("");
+  const [selectedVariationRank, setSelectedVariationRank] = useState(1);
   const [depth, setDepth] = useState(15);
   const [multiPv, setMultiPv] = useState(3);
   const [reviewState, setReviewState] = useState<ReviewState>("idle");
@@ -109,6 +111,8 @@ export default function App({ compact = false }: { compact?: boolean }) {
   }, [game, revision]);
 
   const history = useMemo(() => game.history(), [game, revision]);
+  const variationLines = useMemo(() => buildVariationLines(analysisFenRef.current, engineLines), [engineLines]);
+  const selectedVariation = variationLines.find((line) => line.rank === selectedVariationRank) ?? variationLines[0];
   const tacticalFindings = useMemo(() => {
     const lastMove = game.history({ verbose: true }).slice(-1)[0];
     return detectTactics(game.fen(), lastMove?.before);
@@ -355,6 +359,25 @@ export default function App({ compact = false }: { compact?: boolean }) {
             {Object.keys(engineLines).length ? <div className="candidate-list"><p className="muted">Scores are normalized to White's perspective; mate scores remain mate scores.</p>{Object.entries(engineLines).sort(([a],[b]) => Number(a)-Number(b)).map(([index, info]) => <div className="candidate" key={index}><div className="candidate-head"><b>#{index}</b><strong>{scoreText(info, analysisFenRef.current)}</strong><span>DEPTH {info.depth ?? "—"}</span></div><div className="candidate-pv">{pvToSan(analysisFenRef.current, info.pv) || "Waiting for principal variation…"}</div></div>)}</div> : <div className="empty-state"><Activity size={22}/><b>{engineState === "error" ? "Engine unavailable" : "Ready for calculation"}</b><span>Run local Stockfish to calculate candidate moves and principal variations.</span></div>}
           </section>
 
+          <section className="panel variation-panel">
+            <div className="panel-title"><span>VARIATION EXPLORER</span><span className="tag muted-tag">{variationLines.filter((line) => line.legal).length} LEGAL LINES</span></div>
+            <p className="muted">Select a Stockfish principal variation to inspect its legal SAN sequence. Playing the first move branches the current study position.</p>
+            {variationLines.length ? <div className="variation-list">
+              {variationLines.map((line) => <div className={selectedVariation?.rank === line.rank ? "variation-row selected" : "variation-row"} key={line.rank}>
+                <button className="variation-select" onClick={() => setSelectedVariationRank(line.rank)} disabled={!line.legal}>
+                  <span>LINE #{line.rank}</span><b>{line.score}</b><small>DEPTH {line.depth ?? "—"}</small>
+                </button>
+                <p>{line.legal ? line.san.join(" ") : "Engine line contains an illegal or incomplete move sequence."}</p>
+                {line.legal && line.firstMove && <button className="small-action variation-play" onClick={() => {
+                  if (analysisFenRef.current !== game.fen()) { setNotice("Re-run analysis for the current board before applying this line"); return; }
+                  const next = new Chess(game.fen());
+                  try { next.move(line.firstMove!); refresh(next); setNotice("First move from selected engine line applied"); }
+                  catch { setNotice("Variation move is no longer legal in the current position"); }
+                }}>Play first move</button>}
+              </div>)}
+            </div> : <div className="empty-state"><Activity size={19}/><b>No engine variations yet</b><span>Run Stockfish analysis to populate legal candidate branches.</span></div>}
+            {selectedVariation?.legal && <div className="confidence-note">Selected line #{selectedVariation.rank}: {selectedVariation.san.length} legal plies · score {selectedVariation.score}. The line is an engine principal variation at the displayed search depth, not a guarantee of best play beyond that horizon.</div>}
+          </section>
           <section className="panel review-panel">
             <div className="panel-title"><span>FULL-GAME REVIEW</span><span className={`tag ${reviewState === "error" ? "danger-tag" : "muted-tag"}`}>{reviewState.toUpperCase()}</span></div>
             <p className="muted">Stockfish evaluates the initial position and every resulting position. Move grades are approximate centipawn-loss heuristics, not official ratings.</p>
