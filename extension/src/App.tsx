@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { Activity, ArrowDownUp, Download, RotateCcw, Upload, ShieldCheck, BrainCircuit } from "lucide-react";
 import { ChessBoard } from "./components/ChessBoard";
-import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus } from "./services/storage";
+import { loadAnalysis, saveAnalysis, loadOpponentCorpus, saveOpponentCorpus, loadTrainingReviews, saveTrainingReviews } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
@@ -10,6 +10,7 @@ import { classifyMove, type MoveReview } from "./services/game-review";
 import { detectTactics } from "./services/tactical-analysis";
 import { buildVariationLines } from "./services/variation-explorer";
 import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel, type OpponentGame, type OpponentReport, type ResponsePrediction, type ResponseBacktest } from "./services/opponent-intelligence";
+import { buildTrainingPlan, type TrainingPerspective, type TrainingReviewRecord, type TrainingReviewMove } from "./services/training-intelligence";
 import "./styles.css";
 
 type Mode = "study" | "post-game";
@@ -51,6 +52,9 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [reviewState, setReviewState] = useState<ReviewState>("idle");
   const [reviewRows, setReviewRows] = useState<MoveReview[]>([]);
   const [reviewProgress, setReviewProgress] = useState(0);
+  const [trainingReviews, setTrainingReviews] = useState<TrainingReviewRecord[]>([]);
+  const [trainingPerspective, setTrainingPerspective] = useState<TrainingPerspective>("both");
+  const [revealedExercises, setRevealedExercises] = useState<string[]>([]);
   const [opponentPgn, setOpponentPgn] = useState("");
   const [opponentReports, setOpponentReports] = useState<OpponentReport[]>([]);
   const [opponentGames, setOpponentGames] = useState<OpponentGame[]>([]);
@@ -102,6 +106,12 @@ export default function App({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     let active = true;
+    loadTrainingReviews().then((saved) => { if (active) setTrainingReviews(saved); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     loadAnalysis().then((saved) => {
       if (!active || !saved) return;
       try {
@@ -131,6 +141,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     const lastMove = game.history({ verbose: true }).slice(-1)[0];
     return detectTactics(game.fen(), lastMove?.before);
   }, [game, revision]);
+  const trainingPlan = useMemo(() => buildTrainingPlan(trainingReviews, trainingPerspective), [trainingReviews, trainingPerspective]);
   const movePairs = useMemo(() => {
     const pairs: string[][] = [];
     for (let i = 0; i < history.length; i += 2) pairs.push([history[i], history[i + 1] ?? ""]);
@@ -276,16 +287,25 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setReviewState("running");
     setNotice("Reviewing game with Stockfish…");
 
-    const evaluate = async (fen: string) => {
+    const evaluate = async (fen: string): Promise<{ score: ReturnType<typeof scoreFromWhitePerspective>; bestMoveSan: string | null }> => {
       let latest: UciInfo | undefined;
       await engineRef.current!.analyze(fen, Math.min(depth, 12), 1, (info) => {
         if (!latest || (info.depth ?? 0) >= (latest.depth ?? 0)) latest = info;
       });
-      return scoreFromWhitePerspective(latest?.score, fen) ?? undefined;
+      const firstUci = latest?.pv[0];
+      let bestMoveSan: string | null = null;
+      if (firstUci) {
+        try {
+          const position = new Chess(fen);
+          bestMoveSan = position.move({ from: firstUci.slice(0, 2), to: firstUci.slice(2, 4), promotion: firstUci[4] }).san;
+        } catch { bestMoveSan = null; }
+      }
+      return { score: scoreFromWhitePerspective(latest?.score, fen) ?? undefined, bestMoveSan };
     };
 
     try {
-      let previousScore = await evaluate(replay.fen());
+      let previousEvaluation = await evaluate(replay.fen());
+      const trainingRows: TrainingReviewMove[] = [];
       for (let index = 0; index < moves.length; index += 1) {
         if (reviewRequestRef.current !== requestId) return;
         if (game.fen() !== sourceFen) {
@@ -293,30 +313,49 @@ export default function App({ compact = false }: { compact?: boolean }) {
           return;
         }
         const move = moves[index];
+        const fenBefore = replay.fen();
         const applied = replay.move({ from: move.from, to: move.to, promotion: move.promotion });
-        const nextScore = await evaluate(replay.fen());
+        const nextEvaluation = await evaluate(replay.fen());
         if (reviewRequestRef.current !== requestId) return;
 
+        const moveNumber = startingMoveNumber + Math.floor(index / 2);
         const row = classifyMove({
           ply: index + 1,
-          moveNumber: startingMoveNumber + Math.floor(index / 2),
+          moveNumber,
           color: move.color,
           san: applied.san,
-          before: previousScore,
-          after: nextScore,
+          before: previousEvaluation.score,
+          after: nextEvaluation.score,
           captured: Boolean(applied.captured),
           givesCheck: replay.isCheck(),
           isMate: replay.isCheckmate(),
           promotion: Boolean(applied.promotion)
         });
         rows.push(row);
+        trainingRows.push({
+          ply: index + 1, moveNumber, color: move.color, actualMoveSan: applied.san,
+          bestMoveSan: previousEvaluation.bestMoveSan, fen: fenBefore,
+          grade: row.grade, centipawnLoss: row.centipawnLoss
+        });
         setReviewRows([...rows]);
         setReviewProgress(Math.round(((index + 1) / moves.length) * 100));
-        previousScore = nextScore;
+        previousEvaluation = nextEvaluation;
       }
       if (reviewRequestRef.current === requestId) {
+        const record: TrainingReviewRecord = {
+          id: `review-${Date.now()}`,
+          completedAt: new Date().toISOString(),
+          totalPlies: trainingRows.length,
+          moves: trainingRows
+        };
+        setTrainingReviews((current) => {
+          const next = [...current, record].slice(-25);
+          saveTrainingReviews(next).catch(() => setNotice("Review completed, but training history could not be saved locally"));
+          return next;
+        });
+        setRevealedExercises([]);
         setReviewState("complete");
-        setNotice("Full-game engine review complete");
+        setNotice("Full-game engine review complete · training insights updated");
       }
     } catch (error) {
       if (reviewRequestRef.current !== requestId) return;
@@ -485,6 +524,40 @@ export default function App({ compact = false }: { compact?: boolean }) {
               </div>)}
             </div>}
             {reviewState === "cancelled" && <p className="muted">Review cancelled because the board position changed.</p>}
+          </section>
+
+          <section className="panel training-panel">
+            <div className="panel-title"><span><BrainCircuit size={15}/> TRAINING INTELLIGENCE</span><span className="tag muted-tag">{trainingPlan.gamesReviewed} REVIEWS</span></div>
+            <div className="training-toolbar">
+              <p className="muted">Personalized practice from completed Stockfish reviews. Patterns are descriptive, not an Elo estimate.</p>
+              <select value={trainingPerspective} onChange={(event) => setTrainingPerspective(event.target.value as TrainingPerspective)} aria-label="Training perspective">
+                <option value="both">Both sides</option><option value="w">My moves as White</option><option value="b">My moves as Black</option>
+              </select>
+            </div>
+            <div className="training-metrics">
+              <div><b>{trainingPlan.movesReviewed}</b><small>MOVES REVIEWED</small></div>
+              <div><b>{trainingPlan.averageCentipawnLoss === null ? "—" : trainingPlan.averageCentipawnLoss + " cp"}</b><small>AVERAGE LOSS</small></div>
+              <div><b>{trainingPlan.grades.blunder}</b><small>BLUNDERS</small></div>
+              <div><b>{trainingPlan.grades.mistake}</b><small>MISTAKES</small></div>
+            </div>
+            {trainingPlan.recommendations.map((item) => <div className="training-recommendation" key={item.id}>
+              <div><b>{item.title}</b><span className={`training-priority priority-${item.priority}`}>{item.priority.toUpperCase()}</span></div>
+              <p>{item.detail}</p><small>{item.evidenceCount} supporting observation(s)</small>
+            </div>)}
+            <div className="opponent-subtitle">PRACTICE POSITIONS</div>
+            {trainingPlan.exercises.length ? trainingPlan.exercises.map((exercise) => <div className="training-exercise" key={exercise.id}>
+              <div className="training-exercise-head"><b>{exercise.moveNumber}{exercise.color === "w" ? "." : "…"} {exercise.phase}</b><span>{exercise.grade} · {exercise.centipawnLoss} cp loss</span></div>
+              <p className="muted">Your reviewed move: <b>{exercise.actualMoveSan}</b>. Think through the position before revealing the engine's first PV move.</p>
+              <div className="training-exercise-actions">
+                <button className="small-action" onClick={() => { try { refresh(new Chess(exercise.fen)); setMode("study"); setNotice("Training position loaded — find your candidate move"); } catch { setNotice("This saved training position is invalid"); } }}>Load position</button>
+                <button className="text-button" onClick={() => setRevealedExercises((current) => current.includes(exercise.id) ? current.filter((id) => id !== exercise.id) : [...current, exercise.id])}>{revealedExercises.includes(exercise.id) ? "Hide answer" : "Reveal engine move"}</button>
+              </div>
+              {revealedExercises.includes(exercise.id) && <div className="training-answer">Engine PV first move: <b>{exercise.engineMoveSan}</b><span>Reference move at the review depth; other strong moves may exist.</span></div>}
+            </div>) : <p className="muted">No qualifying exercise positions yet. Complete a full-game review with at least one non-best move and an available engine principal variation.</p>}
+            <div className="training-footer">
+              <span className="muted">Local history keeps the latest 25 completed reviews.</span>
+              <button className="text-button" onClick={() => { setTrainingReviews([]); saveTrainingReviews([]).catch(() => setNotice("Could not clear local training history")); setRevealedExercises([]); setNotice("Training history cleared"); }} disabled={!trainingReviews.length}>Clear training history</button>
+            </div>
           </section>
 
           <section className="panel tactical-panel">
