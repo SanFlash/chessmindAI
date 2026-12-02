@@ -47,7 +47,8 @@ Supported workflows are analysis, study, training and post-game review. The exte
 | Opening practice | SAN recall checking, accepted observed continuations, local accuracy and streak tracking | Phase 13 implemented |
 | Opening preparation | Stockfish evaluation before/after recorded moves, top-move comparison and approximate loss grades | Phase 14 implemented |
 | Opening improvement | Persistent player-scoped review history, per-line trends, repeated weak decisions and recommendations | Phase 15 implemented |
-| Endgame intelligence | Material buckets, passed-pawn candidates, promotion distance and king-opposition geometry | Phase 19 implemented (heuristic) |\n| Tablebases | Syzygy WDL/DTZ and best-move probes | Not integrated |
+| Endgame intelligence | Material buckets, passed-pawn candidates, promotion distance and king-opposition geometry | Phase 19 implemented (heuristic) |
+| Tablebases | On-demand Lichess Syzygy probes, legal move validation, WDL categories and DTZ | Phase 20 implemented (provider-backed; up to 7 pieces) |
 | Review analytics | Position-by-position Stockfish review, approximate move grading and board-event tags | Phase 3 implemented |
 | Training intelligence | Local review history, side-specific summaries, evidence-based recommendations and replay exercises | Phase 9 implemented |
 | Personalized training | Due/upcoming revision queue, spaced-repetition intervals and local recall tracking | Phase 16 implemented |
