@@ -130,7 +130,7 @@ export function buildOpponentReports(games: OpponentGame[]): OpponentReport[] {
       ...item,
       percentage: Math.round(item.games / Math.max(1, played.length) * 100)
     })).sort((a, b) => b.games - a.games || a.name.localeCompare(b.name)).slice(0, 6);
-    const confidence = played.length < 3 ? "insufficient" : played.length < 10 ? "low" : played.length < 30 ? "moderate" : "strong";
+    const confidence: OpponentReport["confidence"] = played.length < 3 ? "insufficient" : played.length < 10 ? "low" : played.length < 30 ? "moderate" : "strong";
     return {
       player, games: played.length, whiteGames, blackGames, wins, draws, losses,
       decisiveGames: wins + losses,
