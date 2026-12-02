@@ -35,8 +35,8 @@ describe("tactical motif candidates", () => {
   });
 
   it("detects a sole defender overloaded across two attacked pieces", () => {
-    const findings = detectTactics("3rr2k/8/8/3R4/4B3/2N5/8/K7 w - - 0 1");
-    expect(findings.some((item) => item.motif === "overloaded-defender" && item.attacker === "c3" && item.targets.includes("d5") && item.targets.includes("e4"))).toBe(true);
+    const findings = detectTactics("3rr2k/8/8/3R4/8/2N5/4B3/K7 w - - 0 1");
+    expect(findings.some((item) => item.motif === "overloaded-defender" && item.attacker === "c3" && item.targets.includes("d5") && item.targets.includes("e2"))).toBe(true);
   });
 
   it("detects a removable sole defender under attack", () => {
