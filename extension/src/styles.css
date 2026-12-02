@@ -468,3 +468,28 @@
 .validation-row>strong.mate-signal,.validation-row>strong.unavailable{color:#b6c3cf}
 .validation-row>small{grid-column:1/-1}
 @media(max-width:480px){.validation-toolbar{align-items:flex-start;flex-direction:column}.validation-root{flex-wrap:wrap}.validation-root small{margin-left:0}}
+
+
+/* Phase 25 — local strategic decision history and adaptive study insights */
+.strategic-learning-dashboard{margin-top:12px;padding:11px;border:1px solid #465966;border-radius:8px;background:linear-gradient(145deg,#17232b,#121a20)}
+.strategic-learning-dashboard>.muted{font-size:8px;line-height:1.5}
+.strategic-learning-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+.strategic-learning-grid>div{display:grid;gap:6px;padding:9px;border:1px solid #34434d;border-radius:7px;background:#1a2831}
+.strategic-learning-grid b,.strategic-learning-latest>b{color:#d7c99b;font:8px Consolas,monospace;letter-spacing:.7px}
+.strategic-learning-grid span{display:flex;justify-content:space-between;gap:5px;color:#9eacb4;font-size:8px}
+.strategic-learning-grid strong{color:#dce5e4;text-align:right}
+.strategic-learning-recommendations{display:grid;gap:6px;margin-top:8px}
+.strategic-learning-recommendations p{display:grid;gap:4px;margin:0;padding:8px;border-left:2px solid #8a9eaa;background:#1b2932}
+.strategic-learning-recommendations b{color:#e0e8e9;font-size:9px}
+.strategic-learning-recommendations span{color:#aebdc4;font-size:8px;line-height:1.5}
+.strategic-learning-latest{display:grid;gap:5px;margin-top:10px}
+.strategic-learning-latest>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:7px 8px;border:1px solid #34434d;border-radius:6px;background:#172129}
+.strategic-learning-latest span{color:#dce5e4;font:9px Consolas,monospace}
+.strategic-learning-latest strong{font:8px Consolas,monospace;text-transform:uppercase}
+.strategic-learning-latest strong.favorable{color:#a8d5ad}
+.strategic-learning-latest strong.stable{color:#d7c99b}
+.strategic-learning-latest strong.unfavorable{color:#e5a4a4}
+.strategic-learning-latest small{grid-column:1/-1;color:#91a2ad;font-size:8px}
+.strategic-save-action{margin-top:8px}
+.strategic-save-message{margin:6px 0 0;color:#b9d8a8;font-size:8px}
+@media(max-width:520px){.strategic-learning-grid{grid-template-columns:1fr}}
