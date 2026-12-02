@@ -5,16 +5,14 @@ import { ChessBoard } from "./components/ChessBoard";
 import { loadAnalysis, saveAnalysis } from "./services/storage";
 import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo } from "./services/uci";
+import { formatWhiteScore } from "./services/evaluation";
 import "./styles.css";
 
 type Mode = "study" | "post-game";
 type EngineState = "idle" | "loading" | "analyzing" | "complete" | "error";
 
-function scoreText(info: UciInfo | undefined): string {
-  if (!info?.score) return "—";
-  if (info.score.kind === "mate") return (info.score.value > 0 ? "+" : "") + "#" + info.score.value;
-  const score = info.score.value / 100;
-  return (score > 0 ? "+" : "") + score.toFixed(2);
+function scoreText(info: UciInfo | undefined, fen: string): string {
+  return formatWhiteScore(info?.score, fen);
 }
 
 function pvToSan(fen: string, pv: string[]): string {
@@ -46,6 +44,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [multiPv, setMultiPv] = useState(3);
   const engineRef = useRef<StockfishEngine | null>(null);
   const analysisFenRef = useRef(game.fen());
+  const analysisRequestRef = useRef(0);
   const cancelledAnalysisRef = useRef(false);
 
   const refresh = useCallback((next: Chess) => {
@@ -174,6 +173,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setEngineLines({});
     setEngineBestMove("—");
     const fen = game.fen();
+    const requestId = ++analysisRequestRef.current;
     analysisFenRef.current = fen;
     try {
       setNotice("Starting local Stockfish engine…");
@@ -186,6 +186,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
       setEngineState("complete");
       setNotice("Stockfish analysis complete");
     } catch (error) {
+      if (analysisRequestRef.current !== requestId) return;
       setEngineState("error");
       setEngineError(error instanceof Error ? error.message : String(error));
       setNotice("Stockfish engine error");
@@ -238,7 +239,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
         <aside className="insight-column">
           <section className="panel position-panel">
             <div className="panel-title"><span>POSITION OVERVIEW</span><span className="live-dot">● READY</span></div>
-            <div className="eval-placeholder"><div className="eval-score">{scoreText(engineLines[1])}</div><div><b>{engineState === "analyzing" ? "Stockfish calculating…" : engineState === "complete" ? "Stockfish analysis" : engineState === "error" ? "Engine error" : "Stockfish ready to start"}</b><p>{engineError || (engineBestMove !== "—" ? `Best move: ${engineBestMove} · score from side to move` : "Local Stockfish WASM · Lite single-threaded build")}</p></div></div>
+            <div className="eval-placeholder"><div className="eval-score">{scoreText(engineLines[1], game.fen())}</div><div><b>{engineState === "analyzing" ? "Stockfish calculating…" : engineState === "complete" ? "Stockfish analysis" : engineState === "error" ? "Engine error" : "Stockfish ready to start"}</b><p>{engineError || (engineBestMove !== "—" ? `Best move: ${engineBestMove} · score from side to move` : "Local Stockfish WASM · Lite single-threaded build")}</p></div></div>
             <div className="stat-grid"><div><small>MOVE</small><b>{Math.floor(history.length / 2) + 1}</b></div><div><small>TURN</small><b>{game.turn() === "w" ? "White" : "Black"}</b></div><div><small>STATUS</small><b>{game.isCheckmate() ? "Mate" : game.isDraw() ? "Draw" : game.isCheck() ? "Check" : "Active"}</b></div></div>
           </section>
 
@@ -252,7 +253,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
           <section className="panel">
             <div className="panel-title"><span>STOCKFISH ANALYSIS</span><span className={`tag ${engineState === "error" ? "danger-tag" : "muted-tag"}`}>{engineState.toUpperCase()}</span></div>
             <div className="engine-controls"><label>Depth<select value={depth} onChange={(event) => setDepth(Number(event.target.value))} disabled={engineState === "analyzing"}><option value={10}>10</option><option value={12}>12</option><option value={15}>15</option><option value={18}>18</option><option value={20}>20</option><option value={22}>22</option></select></label><label>Lines<select value={multiPv} onChange={(event) => setMultiPv(Number(event.target.value))} disabled={engineState === "analyzing"}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option><option value={5}>5</option></select></label><button className="small-action analyze-button" onClick={runAnalysis}>{engineState === "analyzing" ? "Stop analysis" : "Analyze position"}</button></div>
-            {Object.keys(engineLines).length ? <div className="candidate-list">{Object.entries(engineLines).sort(([a],[b]) => Number(a)-Number(b)).map(([index, info]) => <div className="candidate" key={index}><div className="candidate-head"><b>#{index}</b><strong>{scoreText(info)}</strong><span>DEPTH {info.depth ?? "—"}</span></div><div className="candidate-pv">{pvToSan(analysisFenRef.current, info.pv) || "Waiting for principal variation…"}</div></div>)}</div> : <div className="empty-state"><Activity size={22}/><b>{engineState === "error" ? "Engine unavailable" : "Ready for calculation"}</b><span>Run local Stockfish to calculate candidate moves and principal variations.</span></div>}
+            {Object.keys(engineLines).length ? <div className="candidate-list">{Object.entries(engineLines).sort(([a],[b]) => Number(a)-Number(b)).map(([index, info]) => <div className="candidate" key={index}><div className="candidate-head"><b>#{index}</b><strong>{scoreText(info, analysisFenRef.current)}</strong><span>DEPTH {info.depth ?? "—"}</span></div><div className="candidate-pv">{pvToSan(analysisFenRef.current, info.pv) || "Waiting for principal variation…"}</div></div>)}</div> : <div className="empty-state"><Activity size={22}/><b>{engineState === "error" ? "Engine unavailable" : "Ready for calculation"}</b><span>Run local Stockfish to calculate candidate moves and principal variations.</span></div>}
           </section>
 
           <section className="panel import-panel">
