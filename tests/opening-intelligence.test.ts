@@ -48,8 +48,8 @@ describe("opening intelligence", () => {
     expect(drill?.color).toBe("w");
     expect(drill?.games).toBe(2);
     expect(drill?.candidates).toEqual([
-      { san: "O-O", games: 1, percentage: 50 },
-      { san: "d3", games: 1, percentage: 50 }
+      { san: "d3", games: 1, percentage: 50 },
+      { san: "O-O", games: 1, percentage: 50 }
     ]);
   });
 
