@@ -646,6 +646,31 @@ export default function App({ compact = false }: { compact?: boolean }) {
                   {report.openings.length ? <div className="opponent-tendencies">{report.openings.map((opening) => <div className="opponent-tendency" key={opening.eco + "-" + opening.name}><span>{opening.eco ?? "—"} · {opening.name}</span><b>{opening.games} · {opening.percentage}%</b></div>)}</div> : <p className="muted">No opening labels found in this corpus.</p>}
                   <div className="opponent-subtitle">MOVE-ORDER REPERTOIRE · FIRST FOUR MOVES</div>
                   <p className="muted">Exact move sequences grouped from the supplied PGNs. These are observed lines, not an independently classified opening book.</p>
+                  <div className="opponent-subtitle">PERSONAL OPENING IMPROVEMENT · SAVED ENGINE REVIEWS</div>
+                  {openingPerformance.reviews ? <>
+                    <div className="opening-performance-summary">
+                      <span><b>{openingPerformance.reviews}</b> Reviews</span>
+                      <span><b>{openingPerformance.linesReviewed}</b> Lines</span>
+                      <span><b>{openingPerformance.ratedMoves}</b> Rated moves</span>
+                      <span><b>{openingPerformance.averageLoss === null ? "—" : openingPerformance.averageLoss + " cp"}</b> Avg. loss</span>
+                    </div>
+                    <div className="opening-performance-grades">
+                      {(["best", "good", "inaccuracy", "mistake", "blunder", "unrated"] as const).map((grade) => <span key={grade}><b>{openingPerformance.grades[grade]}</b>{grade}</span>)}
+                    </div>
+                    {openingPerformance.linePerformance.map((item) => <div className="opening-performance-line" key={item.lineId}>
+                      <div><b>{item.label}</b><span>{item.color === "w" ? "AS WHITE" : "AS BLACK"} · {item.reviews} review(s)</span></div>
+                      <strong>{item.averageLoss === null ? "—" : item.averageLoss + " cp"}</strong>
+                      <small>{item.trend === "improving" ? "↓ Improving" : item.trend === "declining" ? "↑ Higher loss" : item.trend === "stable" ? "→ Stable" : "Not enough repeat reviews"} · {item.criticalMoves} mistake/blunder(s)</small>
+                    </div>)}
+                    {openingPerformance.weakDecisions.length > 0 && <div className="opening-performance-weak">
+                      <b>REPEATED WEAK DECISIONS</b>
+                      {openingPerformance.weakDecisions.map((item) => <p key={item.ply + item.played}>{item.moveNumber}{item.color === "w" ? "." : "..."} {item.played} · engine: {item.engineMove ?? "unavailable"} · {item.averageLoss} cp average · {item.occurrences} review(s)</p>)}
+                    </div>}
+                    <div className="opening-performance-recommendations">
+                      {openingPerformance.recommendations.map((recommendation) => <p key={recommendation}>{recommendation}</p>)}
+                    </div>
+                    <p className="muted">{openingPerformance.note}</p>
+                  </> : <p className="muted">No completed Stockfish opening reviews are saved for this player yet. Review a repertoire line to start a personal improvement baseline.</p>}
                   {openingInsights.lines.length ? <div className="opening-line-list">{openingInsights.lines.map((line) => <div className="opening-line-card" key={line.id}>
                     <div className="opening-line-head"><b>{line.label}</b><span>{line.color === "w" ? "AS WHITE" : "AS BLACK"} · {line.games} game(s)</span></div>
                     <p>{line.moves.join(" ")}</p>
