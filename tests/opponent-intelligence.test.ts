@@ -39,7 +39,7 @@ const corpus=`[Event "Game 1"]
 1. d4 d5 2. c4 e6 0-1
 `;
 describe("opponent intelligence PGN corpus",()=>{
- it("extracts player results, color splits, openings and first moves",()=>{const r=parsePgnCorpus(corpus),a=r.reports.find(x=>x.player==="Alex")!;expect(r.games).toHaveLength(4);expect(a.games).toBe(4);expect(a.whiteGames).toBe(3);expect(a.blackGames).toBe(1);expect(a.wins).toBe(2);expect(a.draws).toBe(1);expect(a.scoreRate).toBe(83);expect(a.openings[0].name).toBe("King's Pawn Game");expect(a.firstMoves.white[0].move).toBe("e4");expect(a.confidence).toBe("low");});
+ it("extracts player results, color splits, openings and first moves",()=>{const r=parsePgnCorpus(corpus),a=r.reports.find(x=>x.player==="Alex")!;expect(r.games).toHaveLength(4);expect(a.games).toBe(4);expect(a.whiteGames).toBe(3);expect(a.blackGames).toBe(1);expect(a.wins).toBe(2);expect(a.draws).toBe(1);expect(a.scoreRate).toBe(63);expect(a.openings[0].name).toBe("King's Pawn Game");expect(a.firstMoves.white[0].move).toBe("e4");expect(a.confidence).toBe("low");});
  it("isolates malformed games",()=>{const r=parsePgnCorpus(corpus+'\n[Event "Broken"]\n[White "A"]\n[Black "B"]\n\n1. not-a-move');expect(r.games).toHaveLength(4);expect(r.skipped).toBe(1);});
  it("handles empty corpora",()=>expect(parsePgnCorpus(" ").reports).toEqual([]));
  it("normalizes move counters but retains side-to-move state",()=>{expect(positionKey("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")).toBe(positionKey("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 17 22"));expect(positionKey("8/8/8/8/8/8/4k3/4K3 b - - 0 1")).not.toBe(positionKey("8/8/8/8/8/8/4k3/4K3 w - - 0 1"));});
