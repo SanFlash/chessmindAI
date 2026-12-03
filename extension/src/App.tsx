@@ -1424,7 +1424,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
               </label>
               <span className="tag muted-tag">{!preferenceSyncAvailable ? "BROWSER SYNC UNAVAILABLE" : preferenceSyncEnabled ? "SYNC ENABLED" : "SYNC OFF"}</span>
             </div>
-            <p className="confidence-note">Only analysis depth, variation count and explanation language sync when explicitly enabled. Games, PGNs, reviews and training history remain in the local IndexedDB database. Browser account sync must be enabled; this does not create a separate account or server.</p>
+            <p className="confidence-note">Only analysis depth, variation count and explanation language sync when explicitly enabled. Games, PGNs, reviews and training history remain in the local IndexedDB database. Enable this separately on each browser profile/device you want to sync. Browser account sync must also be enabled; this does not create a separate account or server.</p>
             <p className="confidence-note">Restore overwrites matching local data sections. Export a backup first. No data is uploaded to a CHESSMIND server.</p>
           </section>
           <section className="panel import-panel">
