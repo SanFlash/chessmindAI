@@ -1,4 +1,4 @@
-import type { CoachProgress } from "./chess-coach";
+import { EMPTY_COACH_PROGRESS, type CoachProgress } from "./chess-coach";
 import type { TrainingReviewRecord } from "./training-intelligence";
 import type { SavedAnalysis } from "../types/chess";
 import { getLocalValue, setLocalValue } from "./local-db";
@@ -41,7 +41,26 @@ export async function saveCoachProgress(progress: CoachProgress): Promise<void> 
 }
 
 export async function loadCoachProgress(): Promise<CoachProgress | null> {
-  return await getLocalValue<CoachProgress>(COACH_PROGRESS_KEY);
+  const saved = await getLocalValue<Partial<CoachProgress>>(COACH_PROGRESS_KEY);
+  if (!saved || typeof saved !== "object") return null;
+  const count = (value: unknown, fallback: number) => Number.isFinite(value) ? Math.max(0, Math.floor(value as number)) : fallback;
+  const byDifficulty = saved.byDifficulty && typeof saved.byDifficulty === "object" ? saved.byDifficulty : {};
+  const band = (value: unknown, fallback: { solved: number; attempted: number }) => {
+    const item = value && typeof value === "object" ? value as Partial<{ solved: number; attempted: number }> : {};
+    return { solved: count(item.solved, fallback.solved), attempted: count(item.attempted, fallback.attempted) };
+  };
+  return {
+    solved: count(saved.solved, EMPTY_COACH_PROGRESS.solved),
+    attempted: count(saved.attempted, EMPTY_COACH_PROGRESS.attempted),
+    streak: count(saved.streak, EMPTY_COACH_PROGRESS.streak),
+    lastSolvedDate: typeof saved.lastSolvedDate === "string" ? saved.lastSolvedDate : null,
+    solvedExerciseIds: Array.isArray(saved.solvedExerciseIds) ? saved.solvedExerciseIds.filter((id): id is string => typeof id === "string") : [],
+    byDifficulty: {
+      easy: band(byDifficulty.easy, EMPTY_COACH_PROGRESS.byDifficulty.easy),
+      medium: band(byDifficulty.medium, EMPTY_COACH_PROGRESS.byDifficulty.medium),
+      hard: band(byDifficulty.hard, EMPTY_COACH_PROGRESS.byDifficulty.hard)
+    }
+  };
 }
 
 const OPENING_PRACTICE_PROGRESS_KEY = "chessmind.opening-practice-progress.v1";
