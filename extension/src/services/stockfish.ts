@@ -66,10 +66,12 @@ export class StockfishEngine {
         this.activeReject?.(new Error(message));
         this.dispose();
       };
+      const uciReady = this.waitFor("uciok");
       this.send("uci");
-      await this.waitFor("uciok");
+      await uciReady;
+      const engineReady = this.waitFor("readyok");
       this.send("isready");
-      await this.waitFor("readyok");
+      await engineReady;
       this.initialized = true;
     })();
     try {
@@ -107,8 +109,9 @@ export class StockfishEngine {
     this.onInfo = onInfo;
     this.onError = onError ?? null;
     this.send("setoption name MultiPV value " + Math.max(1, Math.min(5, multiPv)));
+    const ready = this.waitFor("readyok");
     this.send("isready");
-    await this.waitFor("readyok");
+    await ready;
     return new Promise((resolve, reject) => {
       this.activeResolve = resolve;
       this.activeReject = reject;
