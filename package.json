@@ -13,7 +13,8 @@
     "verify:extension": "node scripts/verify-extension.mjs",
     "prebuild": "node scripts/copy-stockfish.mjs",
     "predev": "node scripts/copy-stockfish.mjs",
-    "test:e2e": "node scripts/e2e-extension.mjs"
+    "test:e2e": "node scripts/e2e-extension.mjs",
+    "test:workflow": "node scripts/workflow-regression.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
