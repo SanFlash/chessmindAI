@@ -27,6 +27,15 @@ try {
         await page.getByRole("gridcell", { name: "e2 white p" }).click();
         await page.getByRole("gridcell", { name: "e4" }).click();
         await page.getByRole("gridcell", { name: /e4 white p/ }).waitFor({ state: "visible" });
+        const downloadReady = page.waitForEvent("download");
+        await page.getByRole("button", { name: /Export profile/ }).click();
+        const download = await downloadReady;
+        assert.match(download.suggestedFilename(), /^chessmind-profile-.*\\.json$/, "profile backup should download as JSON");
+        page.on("dialog", dialog => dialog.accept());
+        const backup = { schema: "chessmind-profile", version: 1, exportedAt: new Date().toISOString(), data: { "chessmind.coach-progress.v1": { solvedExerciseIds: ["browser-smoke"] } } };
+        await page.locator('input[type="file"]').last().setInputFiles({ name: "browser-smoke-backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+        await page.getByRole("status").filter({ hasText: "Backup restored" }).waitFor({ state: "visible" });
+        assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("chessmind.coach-progress.v1") || "{}")), { solvedExerciseIds: ["browser-smoke"] }, "profile data should restore to local storage");
         assert.deepEqual(errors, [], `${browserConfig.name} ${entry}: no page errors`);
         await page.close();
         console.log(`PASS ${browserConfig.name} ${entry}: board rendered and e2-e4 succeeded`);
