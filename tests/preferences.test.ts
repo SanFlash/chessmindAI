@@ -22,12 +22,13 @@ describe("browser-native preference sync", () => {
 
   beforeEach(() => {
     remote = {};
+    const localValues: Record<string, unknown> = {};
     const local = {
       get: async (keys: string | string[]) => {
         const selected = Array.isArray(keys) ? keys : [keys];
-        return Object.fromEntries(selected.filter((key) => key in remote).map((key) => [key, remote[key]]));
+        return Object.fromEntries(selected.filter((key) => key in localValues).map((key) => [key, localValues[key]]));
       },
-      set: async (items: Record<string, unknown>) => { Object.assign(remote, items); }
+      set: async (items: Record<string, unknown>) => { Object.assign(localValues, items); }
     };
     const sync = {
       get: async (key: string) => ({ ...(key in remote ? { [key]: remote[key] } : {}) }),
