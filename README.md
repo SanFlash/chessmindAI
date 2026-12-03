@@ -316,10 +316,12 @@ This is not a full legal-move puzzle: candidates are limited to those previously
 - **Phase 41 — Dashboard refinement:** the training dashboard now includes multi-game performance trend indicators, while post-game review surfaces concise commentary for the largest critical moments.
 - **Phase 42 — Release readiness:** CI runs a release audit alongside type checks, unit tests, production build, extension packaging checks and browser regressions.
 
-Limitations: commentary is deterministic and based only on stored review evidence; trend comparisons are descriptive and sample-size dependent. Profile backup utilities are schema-validated building blocks; automatic cloud synchronization, account identity, conflict resolution and remote storage remain out of scope until a real backend and consent model are configured. The release audit checks project metadata and documentation but is not a security certification or substitute for store-policy review.
+Limitations: commentary is deterministic and based only on stored review evidence; trend comparisons are descriptive and sample-size dependent. Phase 40 introduced local backup/restore. Later production hardening adds optional browser-native synchronization for small preferences only; there is no CHESSMIND-managed account, cloud database or game-history sync. The release audit checks project metadata and documentation but is not a security certification or substitute for store-policy review.
 
 
 ## Local database, offline operation and browser-native sync
+
+See [Local Data Architecture](docs/LOCAL_DATA_ARCHITECTURE.md) for the database schema, migration sequence, backup semantics and sync conflict policy.
 
 CHESSMIND AI is local-first and does not require a hosted database, paid plan, API key, account service or separately configured backend.
 
