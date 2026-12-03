@@ -32,6 +32,8 @@ jobs:
           test -s dist/engine/Copying.txt
       - name: Verify Chrome extension package
         run: npm run verify:extension
+      - name: Production release readiness audit
+        run: npm run verify:release
       - name: Install Chromium for extension E2E
         run: npx playwright install --with-deps chromium
       - name: Run Chromium extension regression tests
