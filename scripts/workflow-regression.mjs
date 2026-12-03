@@ -28,14 +28,14 @@ try {
   await page.getByRole("gridcell", { name: /e4 white p/ }).waitFor({ state: "visible", timeout: 15000 });
   results.push({ test: "local-study-recovery", status: "passed", detail: "e2-e4 survived a full page reload" });
 
-  await page.getByRole("button", { name: /Import/ }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
   await page.getByLabel("PGN game").fill("[Event \"Workflow regression\"]\n\n1. e4 e5 2. Nf3 Nc6");
   await page.getByRole("button", { name: "Load PGN" }).click();
   await page.getByText("PGN imported successfully").waitFor({ state: "visible", timeout: 10000 });
   await page.getByRole("gridcell", { name: /e5 black p/ }).waitFor({ state: "visible" });
   results.push({ test: "pgn-import", status: "passed", detail: "PGN loaded and resulting board position verified" });
 
-  await page.getByRole("button", { name: /Import/ }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
   await page.getByLabel("FEN position").fill("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
   await page.getByRole("button", { name: "Load FEN" }).click();
   await page.getByText("FEN imported successfully").waitFor({ state: "visible", timeout: 10000 });
