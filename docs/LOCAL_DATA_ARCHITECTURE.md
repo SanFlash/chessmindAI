@@ -32,7 +32,7 @@ Profile backups are versioned JSON, limited to allowlisted application keys, val
 
 ## Optional browser-native sync
 
-Sync is off by default. The user must explicitly enable it in Profile Backup. When enabled, only `chessmind.preferences.v1` is written to `chrome.storage.sync`: analysis depth, variation count and explanation language.
+Sync is off by default. The user must explicitly enable it in Profile Backup on each browser profile/device that should participate. When enabled, only `chessmind.preferences.v1` is written to `chrome.storage.sync`: analysis depth, variation count and explanation language.
 
 Chrome's documented sync quotas are approximately 100 KiB total and 8 KiB per item. The sync record is size-checked before writing. Saved games, PGNs, engine analysis, review history and training progress remain local. Sync is supplied by the browser account; CHESSMIND does not create accounts, host data, or hold sync credentials.
 
