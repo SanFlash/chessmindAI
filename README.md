@@ -24,6 +24,12 @@ The release pipeline now includes a Chromium-based end-to-end smoke suite for th
 
 The CI browser suite now exercises end-to-end study recovery after reload, PGN import, FEN import, and a real local Stockfish WASM analysis request. The workflow produces a JSON test summary and a full-page screenshot as downloadable CI evidence. These checks validate core happy paths; they do not imply exhaustive chess-rule, engine-strength, or every-position correctness certification.
 
+## Accelerated roadmap batch — Phases 33–37
+
+The adaptive coach now combines completed game-review history into a multi-game training dashboard. It compares recent rated centipawn-loss averages with the preceding review window, calculates descriptive mistake/inaccuracy/blunder rates, and flags opening/middlegame/endgame move-number bands where critical decisions recur across separate games. It recommends a focused session length and links these insights to the existing replay exercises, spaced-repetition queue, opening repertoire/practice, tactical scanning, endgame heuristics and Syzygy tablebase probe. Phase 33–37 scope is consolidated into this integrated batch rather than five separate delivery cycles.
+
+Limitations: phase bands are move-number proxies, not automatic board-state phase classification; trend comparisons require rated samples in both windows; the quality and grade metrics are engine-depth-dependent heuristics, not FIDE accuracy or Elo. Opening and endgame practice reuse the existing modules and data rather than claiming new independent engine capabilities.
+
 ## Phase 32 — Game review intelligence dashboard
 
 Full-game review now produces an aggregate report alongside per-move grades. The dashboard summarizes rated moves, average centipawn loss, a clearly labelled heuristic quality score, critical moments, and separate White/Black performance. It also identifies the three largest centipawn-loss moments to focus post-game study. The quality score is an explicitly documented heuristic derived from average centipawn loss; it is not an official FIDE accuracy metric, Elo estimate, or engine vendor accuracy percentage. Tests cover aggregation, side comparison, critical-moment counts, top-loss ordering, and games with no rated positions.
