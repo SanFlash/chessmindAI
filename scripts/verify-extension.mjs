@@ -2,10 +2,10 @@ import { access, readFile } from "node:fs/promises";
 import { resolve, dirname, sep } from "node:path";
 
 const root = resolve(process.cwd(), "dist");
+const entryPoints = ["extension/popup.html", "extension/sidepanel.html"];
 const required = [
   "manifest.json",
-  "popup.html",
-  "sidepanel.html",
+  ...entryPoints,
   "background.js",
   "engine/stockfish-19-lite-single.js",
   "engine/stockfish-19-lite-single.wasm",
@@ -33,8 +33,8 @@ if (manifest) {
   if (manifest.manifest_version !== 3) failures.push("manifest_version must be 3");
   if (!manifest.name || !manifest.version) failures.push("Manifest name and version are required");
   if (manifest.background?.service_worker !== "background.js") failures.push("Unexpected background service worker path");
-  if (manifest.action?.default_popup !== "popup.html") failures.push("Unexpected popup entry point");
-  if (manifest.side_panel?.default_path !== "sidepanel.html") failures.push("Unexpected side-panel entry point");
+  if (manifest.action?.default_popup !== entryPoints[0]) failures.push(`Popup must target ${entryPoints[0]}`);
+  if (manifest.side_panel?.default_path !== entryPoints[1]) failures.push(`Side panel must target ${entryPoints[1]}`);
 
   const permissions = manifest.permissions ?? [];
   const allowedPermissions = new Set(["storage", "sidePanel"]);
@@ -46,7 +46,7 @@ if (manifest) {
   if (!csp.includes("'wasm-unsafe-eval'")) failures.push("Extension CSP must permit WebAssembly compilation");
   if (csp.includes("'unsafe-eval'")) failures.push("Extension CSP must not permit unsafe-eval");
 
-  for (const page of ["popup.html", "sidepanel.html"]) {
+  for (const page of entryPoints) {
     if (!(await exists(page))) continue;
     const html = await readFile(resolve(root, page), "utf8");
     if (!html.includes('id="root"')) failures.push(`${page} must contain the React root`);
