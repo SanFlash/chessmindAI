@@ -101,17 +101,18 @@ async function writeLegacyMarker(): Promise<void> {
 async function migrateLegacyData(database: IDBDatabase): Promise<void> {
   if (migrationPromise) return migrationPromise;
   migrationPromise = (async () => {
-    const existing = await requestResult(database.transaction(LOCAL_DB_STORE, "readonly").objectStore(LOCAL_DB_STORE).get(LOCAL_DB_MIGRATION_KEY)) as LocalRecord<{ version: number }> | undefined;
+    const allRecords = await requestResult(database.transaction(LOCAL_DB_STORE, "readonly").objectStore(LOCAL_DB_STORE).getAll()) as LocalRecord[];
+    const existing = allRecords.find((record) => record.key === LOCAL_DB_MIGRATION_KEY) as LocalRecord<{ version: number }> | undefined;
     if (existing?.value?.version === LOCAL_DB_VERSION) return;
 
     const legacy = await readLegacyValues(LEGACY_LOCAL_KEYS);
+    const existingKeys = new Set(allRecords.map((record) => record.key));
     const tx = database.transaction(LOCAL_DB_STORE, "readwrite");
     const store = tx.objectStore(LOCAL_DB_STORE);
     const now = new Date().toISOString();
     for (const [key, value] of Object.entries(legacy)) {
-      const current = await requestResult(store.get(key)) as LocalRecord | undefined;
       // Never overwrite a value already saved in IndexedDB.
-      if (!current) store.put({ key, value, updatedAt: now } satisfies LocalRecord);
+      if (!existingKeys.has(key)) store.put({ key, value, updatedAt: now } satisfies LocalRecord);
     }
     store.put({ key: LOCAL_DB_MIGRATION_KEY, value: { version: LOCAL_DB_VERSION, completedAt: now }, updatedAt: now } satisfies LocalRecord);
     await new Promise<void>((resolve, reject) => {
@@ -125,6 +126,10 @@ async function migrateLegacyData(database: IDBDatabase): Promise<void> {
     throw error;
   });
   return migrationPromise;
+}
+
+export async function initializeLocalDatabase(): Promise<void> {
+  if (hasIndexedDb()) await readyDatabase();
 }
 
 async function readyDatabase(): Promise<IDBDatabase> {
@@ -178,12 +183,9 @@ export async function getLocalValues(keys: readonly string[]): Promise<Record<st
   const values: Record<string, unknown> = {};
   if (hasIndexedDb()) {
     const database = await readyDatabase();
-    const tx = database.transaction(LOCAL_DB_STORE, "readonly");
-    const store = tx.objectStore(LOCAL_DB_STORE);
-    for (const key of keys) {
-      const record = await requestResult(store.get(key)) as LocalRecord | undefined;
-      if (record) values[key] = record.value;
-    }
+    const records = await requestResult(database.transaction(LOCAL_DB_STORE, "readonly").objectStore(LOCAL_DB_STORE).getAll()) as LocalRecord[];
+    const requested = new Set(keys);
+    for (const record of records) if (requested.has(record.key)) values[record.key] = record.value;
     return values;
   }
   if (typeof chrome !== "undefined" && chrome.storage?.local) return chrome.storage.local.get([...keys]);
