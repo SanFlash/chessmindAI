@@ -18,7 +18,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   updatedAt: new Date(0).toISOString()
 };
 
-function syncArea(): chrome.storage.StorageArea | null {
+function syncArea(): typeof chrome.storage.sync | null {
   if (typeof chrome !== "undefined" && chrome.storage?.sync) return chrome.storage.sync;
   return null;
 }
@@ -89,4 +89,18 @@ export async function setPreferenceSyncEnabled(enabled: boolean): Promise<void> 
 
 export async function getPreferenceSyncStatus(): Promise<{ available: boolean; enabled: boolean }> {
   return { available: isBrowserSyncAvailable(), enabled: await isPreferenceSyncEnabled() };
+}
+
+export function subscribeToPreferenceSync(onUpdate: (preferences: UserPreferences) => void): () => void {
+  if (typeof chrome === "undefined" || !chrome.storage?.onChanged) return () => undefined;
+  const listener = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
+    if (areaName !== "sync" || !changes[PREFERENCES_KEY]?.newValue) return;
+    const value = changes[PREFERENCES_KEY].newValue as UserPreferences;
+    if (typeof value === "object" && Number.isFinite(value.depth) && Number.isFinite(value.multiPv) && (value.explanationLanguage === "en" || value.explanationLanguage === "hi")) {
+      onUpdate(value);
+      void setLocalValue(PREFERENCES_KEY, value);
+    }
+  };
+  chrome.storage.onChanged.addListener(listener);
+  return () => chrome.storage.onChanged.removeListener(listener);
 }
