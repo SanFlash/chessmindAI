@@ -260,7 +260,7 @@ The build lifecycle copies the pinned Stockfish 19 lite single-threaded worker, 
 
 The selected single-threaded lite build does not require cross-origin isolation headers. The larger full engine is intentionally not bundled in this early build. See [ENGINE_INTEGRATION.md](docs/ENGINE_INTEGRATION.md) for worker/UCI details and [THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) for licensing information.
 
-For UI development, run `npm run dev`. Chrome extension APIs are only available when loaded as an extension; the development fallback uses localStorage for basic position persistence.
+For UI development, run `npm run dev`. Chrome extension APIs are only available when loaded as an extension; the development runtime uses the same IndexedDB-backed persistence adapter as the extension, with localStorage retained only as a compatibility fallback.
 
 ## Configuration and secrets
 
