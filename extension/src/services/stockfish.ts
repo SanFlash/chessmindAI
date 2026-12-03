@@ -13,7 +13,7 @@ export class StockfishEngine {
   private onInfo: EngineListener | null = null;
   private onError: ((message: string) => void) | null = null;
 
-  constructor(private readonly workerUrl: string) {}
+  constructor(\n    private readonly workerUrl: string,\n    private readonly createWorker: (url: string) => Worker = (url) => new Worker(url)\n  ) {}
 
   private send(command: string): void {
     if (!this.worker) throw new Error("Stockfish worker is not initialized");
@@ -58,7 +58,7 @@ export class StockfishEngine {
     if (this.initialized) return;
     if (this.initPromise) return this.initPromise;
     this.initPromise = (async () => {
-      this.worker = new Worker(this.workerUrl);
+      this.worker = this.createWorker(this.workerUrl);
       this.worker.onmessage = (event: MessageEvent) => this.handleMessage(event.data);
       this.worker.onerror = (event) => {
         const message = event.message || "Stockfish worker failed";
