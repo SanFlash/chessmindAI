@@ -555,6 +555,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     try {
       if (file.size > 10 * 1024 * 1024) throw new Error("Backup exceeds the 10 MB safety limit.");
       const parsed = parseProfileBackup(JSON.parse(await file.text()));
+      if (!window.confirm("Restore this profile backup? Matching local data sections will be overwritten.")) return;
       if (typeof chrome !== "undefined" && chrome.storage?.local) {
         await chrome.storage.local.set(parsed.data);
       } else {
