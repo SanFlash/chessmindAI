@@ -13,7 +13,10 @@ export class StockfishEngine {
   private onInfo: EngineListener | null = null;
   private onError: ((message: string) => void) | null = null;
 
-  constructor(\n    private readonly workerUrl: string,\n    private readonly createWorker: (url: string) => Worker = (url) => new Worker(url)\n  ) {}
+  constructor(
+    private readonly workerUrl: string,
+    private readonly createWorker: (url: string) => Worker = (url) => new Worker(url)
+  ) {}
 
   private send(command: string): void {
     if (!this.worker) throw new Error("Stockfish worker is not initialized");
