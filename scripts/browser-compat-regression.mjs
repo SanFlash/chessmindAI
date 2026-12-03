@@ -31,7 +31,9 @@ try {
         const context = await browser.newContext({ acceptDownloads: true });
         const page = await context.newPage();
         const errors = [];
+        const failedRequests = [];
         page.on("pageerror", error => errors.push(error.message));
+        page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
         // Simulate data written by the previous localStorage/extension-storage version.
         await page.addInitScript(() => {
           localStorage.setItem("chessmind.coach-progress.v1", JSON.stringify({ solvedExerciseIds: ["legacy-migration"] }));
@@ -42,12 +44,16 @@ try {
         await squares.first().waitFor({ state: "attached", timeout: 10000 }).catch(async () => {
           const diagnostics = await page.evaluate(() => ({
             title: document.title,
+            url: location.href,
+            readyState: document.readyState,
+            bodyHtml: document.body.innerHTML.slice(0, 5000),
             rootText: document.querySelector("#root")?.textContent?.slice(0, 500),
             rootHtml: document.querySelector("#root")?.innerHTML?.slice(0, 3000),
+            gridCount: document.querySelectorAll("[role=grid]").length,
             boardCount: document.querySelectorAll(".board").length,
             squareCount: document.querySelectorAll(".square").length
           }));
-          console.error(`Browser DOM diagnostics for ${browserConfig.name} ${entry}: ${JSON.stringify(diagnostics)}`);
+          console.error(`Browser DOM diagnostics for ${browserConfig.name} ${entry}: ${JSON.stringify({ ...diagnostics, errors, failedRequests })}`);
           throw new Error("Chessboard buttons were not rendered.");
         });
         assert.equal(await squares.count(), 64, `${browserConfig.name} ${entry}: 64 squares`);
