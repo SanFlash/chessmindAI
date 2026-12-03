@@ -21,7 +21,7 @@ const readme = await readFile(resolve(root, "README.md"), "utf8").catch(() => ""
 for (const heading of ["Local setup", "Testing strategy", "Privacy and security", "Local database, offline operation and browser-native sync"]) {
   if (!new RegExp(`^#{1,3}\\s+.*${heading}.*$`, "im").test(readme)) failures.push(`README should include a ${heading} section`);
 }
-for (const file of ["extension/src/services/local-db.ts", "extension/src/services/preferences.ts", "scripts/browser-compat-regression.mjs"]) {\n  try { await access(resolve(root, file)); }\n  catch { failures.push(`Missing required production-hardening file: ${file}`); }\n}\nif (failures.length) {
+for (const file of ["extension/src/services/local-db.ts", "extension/src/services/preferences.ts", "scripts/browser-compat-regression.mjs", "docs/LOCAL_DATA_ARCHITECTURE.md"]) {\n  try { await access(resolve(root, file)); }\n  catch { failures.push(`Missing required production-hardening file: ${file}`); }\n}\nif (failures.length) {
   console.error("CHESSMIND AI release audit failed:");
   for (const failure of failures) console.error(" - " + failure);
   process.exitCode = 1;
