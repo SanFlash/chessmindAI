@@ -306,3 +306,14 @@ An adverse shift is not proof of a mistake or a recurring weakness. Comparisons 
 Phase 26 groups saved decision records by exact root FEN and search depth, then creates a replay exercise only when at least two distinct candidates have legal moves and numeric mover-perspective centipawn deltas. Candidate labels are shown without verdicts; the answer is the highest-scoring option within that saved set. Attempts, correct answers, per-exercise streaks and accuracy are persisted locally. A replay position can be loaded onto the board for further analysis.
 
 This is not a full legal-move puzzle: candidates are limited to those previously saved. The selected answer is not asserted to be best among all legal moves. The underlying comparisons remain bounded-depth engine estimates. See [Strategic Pattern Recognition & Adaptive Training](docs/STRATEGIC_TRAINING.md).
+
+
+## Accelerated release batch — Phases 38–42
+
+- **Phase 38 — Game commentary:** deterministic post-game commentary translates recorded move grades, centipawn loss and explicit move tags into review notes. It reports evidence and avoids inventing player intent or Stockfish reasoning.
+- **Phase 39 — Performance analytics:** aggregates saved game reviews, grade counts, centipawn-loss averages, critical-move counts and recent-versus-previous game windows. Trends are withheld when the comparison sample is insufficient.
+- **Phase 40 — User profile portability:** versioned profile backup schema exports and restores an allowlisted set of local application data keys. Import validation rejects unknown schemas and versions and drops non-allowlisted keys. This is local backup/restore, **not cloud sync**; no authenticated sync backend is configured in this repository.
+- **Phase 41 — Dashboard refinement:** the training dashboard now includes multi-game performance trend indicators, while post-game review surfaces concise commentary for the largest critical moments.
+- **Phase 42 — Release readiness:** CI runs a release audit alongside type checks, unit tests, production build, extension packaging checks and browser regressions.
+
+Limitations: commentary is deterministic and based only on stored review evidence; trend comparisons are descriptive and sample-size dependent. Profile backup utilities are schema-validated building blocks; automatic cloud synchronization, account identity, conflict resolution and remote storage remain out of scope until a real backend and consent model are configured. The release audit checks project metadata and documentation but is not a security certification or substitute for store-policy review.
