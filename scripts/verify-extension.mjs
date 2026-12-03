@@ -1,5 +1,5 @@
 import { access, readFile } from "node:fs/promises";
-import { resolve, dirname } from "node:path";
+import { resolve, dirname, sep } from "node:path";
 
 const root = resolve(process.cwd(), "dist");
 const required = [
@@ -56,8 +56,10 @@ if (manifest) {
     const references = [...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(match => match[1]);
     for (const reference of references) {
       if (/^(?:https?:|data:|#)/i.test(reference)) continue;
-      const normalized = resolve(root, dirname(page), reference);
-      if (!normalized.startsWith(root)) {
+      const normalized = reference.startsWith("/")
+        ? resolve(root, reference.slice(1))
+        : resolve(root, dirname(page), reference);
+      if (normalized !== root && !normalized.startsWith(root + sep)) {
         failures.push(`${page} contains a path escaping the package: ${reference}`);
         continue;
       }
