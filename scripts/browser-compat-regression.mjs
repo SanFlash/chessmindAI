@@ -94,6 +94,10 @@ try {
           };
         }));
         assert.deepEqual(restored, { solvedExerciseIds: ["browser-smoke"] }, "profile data should restore to IndexedDB");
+        // Reload verifies that partial/older coach-progress records are normalized safely.
+        await page.reload();
+        await page.getByRole("grid", { name: "Interactive chessboard" }).waitFor({ state: "visible", timeout: 15000 });
+        assert.equal(await page.locator(".board button").count(), 64, "board should survive a reload after backup restore");
         assert.deepEqual(errors, [], `${browserConfig.name} ${entry}: no page errors`);
         await context.close();
         console.log(`PASS ${browserConfig.name} ${entry}: board, IndexedDB migration, backup and restore`);
