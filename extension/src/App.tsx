@@ -12,7 +12,7 @@ import { buildGameCommentary } from "./services/game-commentary";
 import { buildPerformanceAnalytics } from "./services/performance-analytics";
 import { createProfileBackup, parseProfileBackup, PROFILE_STORAGE_KEYS } from "./services/profile-backup";
 import { getLocalValues, setLocalValues, getStorageDiagnostics, requestPersistentStorage } from "./services/local-db";
-import { getPreferenceSyncStatus, loadUserPreferences, saveUserPreferences, setPreferenceSyncEnabled } from "./services/preferences";
+import { getPreferenceSyncStatus, loadUserPreferences, saveUserPreferences, setPreferenceSyncEnabled, subscribeToPreferenceSync } from "./services/preferences";
 import { detectTactics } from "./services/tactical-analysis";
 import { analyzeEndgame } from "./services/endgame-intelligence";
 import { analyzeStrategicPosition } from "./services/strategic-intelligence";
@@ -149,6 +149,15 @@ export default function App({ compact = false }: { compact?: boolean }) {
     }).catch(() => { if (active) setPreferencesLoaded(true); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!preferencesLoaded || !preferenceSyncEnabled) return;
+    return subscribeToPreferenceSync((preferences) => {
+      setDepth(preferences.depth);
+      setMultiPv(preferences.multiPv);
+      setExplanationLanguage(preferences.explanationLanguage);
+    });
+  }, [preferencesLoaded, preferenceSyncEnabled]);
 
   useEffect(() => {
     if (!preferencesLoaded) return;
