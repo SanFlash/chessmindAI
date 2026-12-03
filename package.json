@@ -15,7 +15,8 @@
     "predev": "node scripts/copy-stockfish.mjs",
     "test:e2e": "node scripts/e2e-extension.mjs",
     "test:workflow": "node scripts/workflow-regression.mjs",
-    "verify:release": "node scripts/release-audit.mjs"
+    "verify:release": "node scripts/release-audit.mjs",
+    "test:browser-compat": "node scripts/browser-compat-regression.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
