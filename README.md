@@ -24,6 +24,10 @@ The release pipeline now includes a Chromium-based end-to-end smoke suite for th
 
 The CI browser suite now exercises end-to-end study recovery after reload, PGN import, FEN import, and a real local Stockfish WASM analysis request. The workflow produces a JSON test summary and a full-page screenshot as downloadable CI evidence. These checks validate core happy paths; they do not imply exhaustive chess-rule, engine-strength, or every-position correctness certification.
 
+## Phase 31 — Stockfish lifecycle reliability
+
+The Stockfish worker factory is injectable, allowing deterministic lifecycle tests without launching the real WASM engine. UCI handshake waiters are now registered before their commands are sent, eliminating a response-order race during initialization and readiness checks. New unit tests cover the UCI handshake, telemetry delivery, best-move completion, sequential analysis reuse, and worker termination on disposal. These tests complement the browser-level engine workflow and do not replace real-browser validation.
+
 ## Phase 30 — Engine performance and telemetry hardening
 
 The Stockfish analysis panel now surfaces live search telemetry from UCI output: searched nodes, nodes per second, and elapsed engine time. The UCI parser rejects malformed or non-finite numeric fields rather than allowing `NaN` or infinity to contaminate diagnostics. Unit tests cover valid telemetry, malformed values, principal-variation metadata, and best-move parsing. Browser workflow regression captures analysis duration and telemetry in its JSON evidence artifact. Performance values are environment-dependent and are diagnostic measurements, not fixed engine-speed guarantees.
