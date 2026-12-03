@@ -317,3 +317,12 @@ This is not a full legal-move puzzle: candidates are limited to those previously
 - **Phase 42 — Release readiness:** CI runs a release audit alongside type checks, unit tests, production build, extension packaging checks and browser regressions.
 
 Limitations: commentary is deterministic and based only on stored review evidence; trend comparisons are descriptive and sample-size dependent. Profile backup utilities are schema-validated building blocks; automatic cloud synchronization, account identity, conflict resolution and remote storage remain out of scope until a real backend and consent model are configured. The release audit checks project metadata and documentation but is not a security certification or substitute for store-policy review.
+
+
+## Browser compatibility and release packaging
+
+The CI pipeline validates the installable Manifest V3 extension in Chromium, and separately runs the popup and side-panel web runtime in both Chromium and Firefox. The Firefox job validates the React application and browser-native fallback storage path; it does **not** claim that the Chromium-specific extension APIs (including the side panel API) are packaged as a Firefox add-on.
+
+A successful CI run creates `chessmind-ai-extension.zip` from the production `dist/` directory and uploads it alongside the unpacked build. Download the ZIP from the workflow's `chessmind-ai-extension` artifact, extract it, and load the extracted folder as an unpacked extension in a Chromium-based browser.
+
+Profile backup and restore are available in the app's Profile Backup panel. Backups contain only allowlisted local application keys, are versioned JSON files, and are never sent to a server. Restoring overwrites matching local data sections after an explicit confirmation. Export a fresh backup before restoring older data.
