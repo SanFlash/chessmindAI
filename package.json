@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "verify:extension": "node scripts/verify-extension.mjs",
     "prebuild": "node scripts/copy-stockfish.mjs",
-    "predev": "node scripts/copy-stockfish.mjs"
+    "predev": "node scripts/copy-stockfish.mjs",
+    "test:e2e": "node scripts/e2e-extension.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
@@ -29,6 +30,7 @@
     "vite": "^6.0.1",
     "vitest": "^2.1.8",
     "stockfish": "19.0.1",
-    "@types/node": "^22.10.2"
+    "@types/node": "^22.10.2",
+    "playwright": "^1.57.0"
   }
 }
