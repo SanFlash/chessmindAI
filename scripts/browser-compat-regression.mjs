@@ -38,8 +38,18 @@ try {
         });
         await page.goto(`${origin}/${entry}`);
         await page.getByRole("grid", { name: "Interactive chessboard" }).waitFor({ state: "visible", timeout: 15000 });
-        const squares = page.locator(".board > .square");
-        await squares.nth(63).waitFor({ state: "attached", timeout: 10000 });
+        const squares = page.locator(".board button");
+        await squares.first().waitFor({ state: "attached", timeout: 10000 }).catch(async () => {
+          const diagnostics = await page.evaluate(() => ({
+            title: document.title,
+            rootText: document.querySelector("#root")?.textContent?.slice(0, 500),
+            rootHtml: document.querySelector("#root")?.innerHTML?.slice(0, 3000),
+            boardCount: document.querySelectorAll(".board").length,
+            squareCount: document.querySelectorAll(".square").length
+          }));
+          console.error(`Browser DOM diagnostics for ${browserConfig.name} ${entry}: ${JSON.stringify(diagnostics)}`);
+          throw new Error("Chessboard buttons were not rendered.");
+        });
         assert.equal(await squares.count(), 64, `${browserConfig.name} ${entry}: 64 squares`);
         await page.locator('.square[aria-label="e2 white p"]').click();
         await page.locator('.square[aria-label="e4"]').click();
