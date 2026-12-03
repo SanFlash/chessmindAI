@@ -12,7 +12,7 @@ let pkg;
 try { pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8")); }
 catch (error) { failures.push(`package.json is unreadable: ${String(error)}`); }
 if (pkg) {
-  for (const scriptName of ["typecheck", "test", "build", "verify:extension"]) {
+  for (const scriptName of ["typecheck", "test", "build", "verify:extension", "test:browser-compat"]) {
     if (!pkg.scripts?.[scriptName]) failures.push(`Required validation script is missing: ${scriptName}`);
   }
   if (!/^\d+\.\d+\.\d+/.test(pkg.version ?? "")) failures.push("package.json version must be semantic-version shaped");
