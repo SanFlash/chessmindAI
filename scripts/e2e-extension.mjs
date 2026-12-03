@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 
 const extensionPath = resolve(process.cwd(), "dist");
 const context = await chromium.launchPersistentContext("", {
-  headless: true,
+  headless: false,
   args: [
     `--disable-extensions-except=${extensionPath}`,
     `--load-extension=${extensionPath}`,
