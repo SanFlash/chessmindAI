@@ -11,6 +11,7 @@ import { buildGameReviewReport } from "./services/game-review-report";
 import { buildGameCommentary } from "./services/game-commentary";
 import { buildPerformanceAnalytics } from "./services/performance-analytics";
 import { createProfileBackup, parseProfileBackup, PROFILE_STORAGE_KEYS } from "./services/profile-backup";
+import { getLocalValues, setLocalValues, getStorageDiagnostics, requestPersistentStorage } from "./services/local-db";
 import { detectTactics } from "./services/tactical-analysis";
 import { analyzeEndgame } from "./services/endgame-intelligence";
 import { analyzeStrategicPosition } from "./services/strategic-intelligence";
@@ -127,6 +128,15 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setGame(next);
     setRevision((value) => value + 1);
     setNotice(next.isCheckmate() ? "Checkmate" : next.isDraw() ? "Draw position" : next.isCheck() ? "Check" : "Position updated");
+  }, []);
+
+  useEffect(() => {
+    void requestPersistentStorage();
+    void getStorageDiagnostics().then((diagnostics) => {
+      if (diagnostics.primary === "indexeddb") {
+        setNotice(diagnostics.persistent ? "Ready · local database protected" : "Ready · local database active");
+      }
+    }).catch(() => setNotice("Local database initialization failed"));
   }, []);
 
   useEffect(() => {
@@ -523,19 +533,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
 
   const exportProfileBackup = async () => {
     try {
-      let data: Record<string, unknown>;
-      if (typeof chrome !== "undefined" && chrome.storage?.local) {
-        data = await chrome.storage.local.get([...PROFILE_STORAGE_KEYS]);
-      } else {
-        data = {};
-        for (const key of PROFILE_STORAGE_KEYS) {
-          const raw = localStorage.getItem(key);
-          if (raw !== null) {
-            try { data[key] = JSON.parse(raw); }
-            catch { data[key] = raw; }
-          }
-        }
-      }
+      const data = await getLocalValues(PROFILE_STORAGE_KEYS);
       const backup = createProfileBackup(data);
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -556,13 +554,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
       if (file.size > 10 * 1024 * 1024) throw new Error("Backup exceeds the 10 MB safety limit.");
       const parsed = parseProfileBackup(JSON.parse(await file.text()));
       if (!window.confirm("Restore this profile backup? Matching local data sections will be overwritten.")) return;
-      if (typeof chrome !== "undefined" && chrome.storage?.local) {
-        await chrome.storage.local.set(parsed.data);
-      } else {
-        for (const [key, value] of Object.entries(parsed.data)) {
-          localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
-        }
-      }
+      await setLocalValues(parsed.data);
       setProfileBackupMessage(`Backup restored: ${Object.keys(parsed.data).length} data section(s). Reload the extension to refresh all panels.`);
       setNotice("Profile backup restored");
     } catch (error) {
