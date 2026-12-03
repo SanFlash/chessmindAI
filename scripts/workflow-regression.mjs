@@ -43,9 +43,16 @@ try {
   results.push({ test: "fen-import", status: "passed", detail: "FEN imported and board occupancy verified" });
 
   await page.getByLabel("Depth").selectOption("10");
+  const analysisStartedAt = Date.now();
   await page.getByRole("button", { name: "Analyze position" }).click();
   await page.getByText("Stockfish analysis", { exact: true }).waitFor({ state: "visible", timeout: 60000 });
-  results.push({ test: "stockfish-wasm-runtime", status: "passed", detail: "Stockfish returned a completed position analysis" });
+  const telemetry = page.getByLabel("Engine performance telemetry");
+  await telemetry.waitFor({ state: "visible", timeout: 10000 });
+  const telemetryText = await telemetry.innerText();
+  assert.match(telemetryText, /nodes/);
+  assert.match(telemetryText, /NPS/);
+  const elapsedMs = Date.now() - analysisStartedAt;
+  results.push({ test: "stockfish-wasm-runtime", status: "passed", elapsedMs, telemetry: telemetryText, detail: "Stockfish completed analysis and exposed search metrics" });
 
   assert.deepEqual(errors, [], "Workflow must not produce uncaught browser errors");
   results.push({ test: "browser-runtime-errors", status: "passed", detail: "No uncaught page errors" });
