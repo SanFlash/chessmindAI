@@ -12,6 +12,7 @@ import { buildGameCommentary } from "./services/game-commentary";
 import { buildPerformanceAnalytics } from "./services/performance-analytics";
 import { createProfileBackup, parseProfileBackup, PROFILE_STORAGE_KEYS } from "./services/profile-backup";
 import { getLocalValues, setLocalValues, getStorageDiagnostics, requestPersistentStorage } from "./services/local-db";
+import { getPreferenceSyncStatus, loadUserPreferences, saveUserPreferences, setPreferenceSyncEnabled } from "./services/preferences";
 import { detectTactics } from "./services/tactical-analysis";
 import { analyzeEndgame } from "./services/endgame-intelligence";
 import { analyzeStrategicPosition } from "./services/strategic-intelligence";
@@ -84,6 +85,9 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [tablebaseError, setTablebaseError] = useState("");
   const [depth, setDepth] = useState(15);
   const [multiPv, setMultiPv] = useState(3);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const [preferenceSyncAvailable, setPreferenceSyncAvailable] = useState(false);
+  const [preferenceSyncEnabled, setPreferenceSyncEnabledState] = useState(false);
   const [reviewState, setReviewState] = useState<ReviewState>("idle");
   const [reviewRows, setReviewRows] = useState<MoveReview[]>([]);
   const [reviewProgress, setReviewProgress] = useState(0);
@@ -129,6 +133,31 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setRevision((value) => value + 1);
     setNotice(next.isCheckmate() ? "Checkmate" : next.isDraw() ? "Draw position" : next.isCheck() ? "Check" : "Position updated");
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([loadUserPreferences().catch(() => null), getPreferenceSyncStatus()]).then(([preferences, sync]) => {
+      if (!active) return;
+      if (preferences) {
+        setDepth(preferences.depth);
+        setMultiPv(preferences.multiPv);
+        setExplanationLanguage(preferences.explanationLanguage);
+      }
+      setPreferenceSyncAvailable(sync.available);
+      setPreferenceSyncEnabledState(sync.enabled);
+      setPreferencesLoaded(true);
+    }).catch(() => { if (active) setPreferencesLoaded(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!preferencesLoaded) return;
+    const timer = window.setTimeout(() => {
+      void saveUserPreferences({ depth, multiPv, explanationLanguage }, preferenceSyncEnabled)
+        .catch((error) => setProfileBackupMessage(error instanceof Error ? error.message : "Could not save preferences."));
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [depth, multiPv, explanationLanguage, preferenceSyncEnabled, preferencesLoaded]);
 
   useEffect(() => {
     void requestPersistentStorage();
@@ -1362,7 +1391,26 @@ export default function App({ compact = false }: { compact?: boolean }) {
               <label className="small-action file-action"><Upload size={14}/> Restore backup<input type="file" accept=".json,application/json" onChange={(event) => { void importProfileBackup(event.target.files?.[0]); event.currentTarget.value = ""; }}/></label>
             </div>
             {profileBackupMessage && <p className="confidence-note" role="status">{profileBackupMessage}</p>}
-            <p className="confidence-note">Restore overwrites matching local data sections. Export a backup first. No data is uploaded to a server.</p>
+            <div className="training-toolbar">
+              <label className="sync-toggle">
+                <input
+                  type="checkbox"
+                  checked={preferenceSyncEnabled}
+                  disabled={!preferenceSyncAvailable}
+                  onChange={(event) => {
+                    const enabled = event.target.checked;
+                    void setPreferenceSyncEnabled(enabled).then(() => {
+                      setPreferenceSyncEnabledState(enabled);
+                      setProfileBackupMessage(enabled ? "Browser sync enabled for small preferences only." : "Browser sync disabled. Local data remains on this device.");
+                    }).catch((error) => setProfileBackupMessage(error instanceof Error ? error.message : "Could not update browser sync."));
+                  }}
+                />
+                Sync small preferences with browser account
+              </label>
+              <span className="tag muted-tag">{!preferenceSyncAvailable ? "BROWSER SYNC UNAVAILABLE" : preferenceSyncEnabled ? "SYNC ENABLED" : "SYNC OFF"}</span>
+            </div>
+            <p className="confidence-note">Only analysis depth, variation count and explanation language sync when explicitly enabled. Games, PGNs, reviews and training history remain in the local IndexedDB database. Browser account sync must be enabled; this does not create a separate account or server.</p>
+            <p className="confidence-note">Restore overwrites matching local data sections. Export a backup first. No data is uploaded to a CHESSMIND server.</p>
           </section>
           <section className="panel import-panel">
             <div className="panel-title"><span>POSITION TOOLS</span><button className="text-button" onClick={() => setShowImport((value) => !value)}><Upload size={14}/> Import</button></div>
