@@ -34,12 +34,16 @@ jobs:
         run: npm run verify:extension
       - name: Production release readiness audit
         run: npm run verify:release
-      - name: Install Chromium for extension E2E
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium and Firefox for browser regression
+        run: npx playwright install --with-deps chromium firefox
       - name: Run Chromium extension regression tests
         run: xvfb-run -a npm run test:e2e
       - name: Run advanced chess workflow regression tests
         run: xvfb-run -a npm run test:workflow
+      - name: Run Chromium and Firefox web-runtime compatibility tests
+        run: xvfb-run -a npm run test:browser-compat
+      - name: Package installable extension ZIP
+        run: cd dist && zip -qr ../chessmind-ai-extension.zip .
       - name: Upload workflow regression evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -51,4 +55,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: chessmind-ai-extension
-          path: dist/
+          path: |
+            dist/
+            chessmind-ai-extension.zip
