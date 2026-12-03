@@ -44,7 +44,7 @@ export async function loadCoachProgress(): Promise<CoachProgress | null> {
   const saved = await getLocalValue<Partial<CoachProgress>>(COACH_PROGRESS_KEY);
   if (!saved || typeof saved !== "object") return null;
   const count = (value: unknown, fallback: number) => Number.isFinite(value) ? Math.max(0, Math.floor(value as number)) : fallback;
-  const byDifficulty = saved.byDifficulty && typeof saved.byDifficulty === "object" ? saved.byDifficulty : {};
+  const byDifficulty: Partial<CoachProgress["byDifficulty"]> = saved.byDifficulty && typeof saved.byDifficulty === "object" ? saved.byDifficulty : {};
   const band = (value: unknown, fallback: { solved: number; attempted: number }) => {
     const item = value && typeof value === "object" ? value as Partial<{ solved: number; attempted: number }> : {};
     return { solved: count(item.solved, fallback.solved), attempted: count(item.attempted, fallback.attempted) };
