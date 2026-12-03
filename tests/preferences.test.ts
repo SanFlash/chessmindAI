@@ -57,9 +57,7 @@ describe("browser-native preference sync", () => {
     await setPreferenceSyncEnabled(true);
     expect(await isPreferenceSyncEnabled()).toBe(true);
     expect(remote["chessmind.preferences.v1"]).toMatchObject({ depth: 18, multiPv: 4, explanationLanguage: "hi" });
-    expect(Object.keys(remote)).toContain("chessmind.preferences.v1");
-    expect(Object.keys(remote)).not.toContain("chessmind.training-reviews.v1");
-    expect(Object.keys(remote)).not.toContain("chessmind.opponent-corpus.v1");
+    expect(Object.keys(remote)).toEqual(["chessmind.preferences.v1"]);
   });
 
   it("pulls a newer browser-synced preference version", async () => {
