@@ -32,6 +32,10 @@ jobs:
           test -s dist/engine/Copying.txt
       - name: Verify Chrome extension package
         run: npm run verify:extension
+      - name: Install Chromium for extension E2E
+        run: npx playwright install --with-deps chromium
+      - name: Run Chromium extension regression tests
+        run: npm run test:e2e
       - name: Upload extension bundle
         uses: actions/upload-artifact@v4
         with:
