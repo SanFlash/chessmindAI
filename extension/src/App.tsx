@@ -8,6 +8,8 @@ import type { UciInfo, UciScore } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
 import { classifyMove, type MoveReview } from "./services/game-review";
 import { buildGameReviewReport } from "./services/game-review-report";
+import { buildGameCommentary } from "./services/game-commentary";
+import { buildPerformanceAnalytics } from "./services/performance-analytics";
 import { detectTactics } from "./services/tactical-analysis";
 import { analyzeEndgame } from "./services/endgame-intelligence";
 import { analyzeStrategicPosition } from "./services/strategic-intelligence";
@@ -251,6 +253,8 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const openingInsights = useMemo(() => buildOpeningInsights(opponentGames, selectedOpponent), [opponentGames, selectedOpponent]);
   const openingPerformance = useMemo(() => buildOpeningPerformanceReport(openingReviewHistory, selectedOpponent), [openingReviewHistory, selectedOpponent]);
   const gameReviewReport = useMemo(() => buildGameReviewReport(reviewRows), [reviewRows]);
+  const gameCommentary = useMemo(() => buildGameCommentary(reviewRows), [reviewRows]);
+  const performanceAnalytics = useMemo(() => buildPerformanceAnalytics(trainingReviews), [trainingReviews]);
   const movePairs = useMemo(() => {
     const pairs: string[][] = [];
     for (let i = 0; i < history.length; i += 2) pairs.push([history[i], history[i + 1] ?? ""]);
@@ -1035,6 +1039,15 @@ export default function App({ compact = false }: { compact?: boolean }) {
               </div>
               <p className="confidence-note">Quality is a transparent centipawn-loss heuristic, not a FIDE accuracy score or Elo estimate. Largest swing: {gameReviewReport.biggestLosses[0] ? gameReviewReport.biggestLosses[0].moveNumber + (gameReviewReport.biggestLosses[0].color === "w" ? "." : "…") + " " + gameReviewReport.biggestLosses[0].san + " (" + gameReviewReport.biggestLosses[0].centipawnLoss + " cp)" : "not available"}.</p>
             </>}
+            {gameCommentary.length > 0 && <div className="review-commentary">
+              <div className="opponent-subtitle">MOVE-BY-MOVE COMMENTARY · EVIDENCE GROUNDED</div>
+              {gameCommentary.filter((item) => item.severity === "warning" || item.severity === "critical").slice(0, 5).map((item) => <div className="review-row" key={item.ply}>
+                <span className="review-move">{item.moveLabel}</span>
+                <span className={`grade grade-${item.severity === "critical" ? "blunder" : "mistake"}`}>{item.headline}</span>
+                <span className="review-tags">{item.explanation}</span>
+              </div>)}
+              <p className="confidence-note">Commentary is generated from recorded engine grades, centipawn loss and move tags. It does not infer hidden intentions or claim engine reasoning.</p>
+            </div>}
             {reviewRows.length > 0 && <div className="review-list">
               {reviewRows.map((row) => <div className="review-row" key={row.ply}>
                 <span className="review-move">{row.moveNumber}{row.color === "w" ? "." : "…"} {row.san}</span>
@@ -1059,6 +1072,16 @@ export default function App({ compact = false }: { compact?: boolean }) {
               <div><b>{trainingPlan.averageCentipawnLoss === null ? "—" : trainingPlan.averageCentipawnLoss + " cp"}</b><small>AVERAGE LOSS</small></div>
               <div><b>{trainingPlan.grades.blunder}</b><small>BLUNDERS</small></div>
               <div><b>{trainingPlan.grades.mistake}</b><small>MISTAKES</small></div>
+            </div>
+            <div className="adaptive-coach-panel">
+              <div className="opponent-subtitle">PLAYER PERFORMANCE · MULTI-GAME TREND</div>
+              <div className="training-metrics">
+                <div><b>{performanceAnalytics.games}</b><small>GAMES IN SAMPLE</small></div>
+                <div><b>{performanceAnalytics.averageCentipawnLoss ?? "—"} cp</b><small>ALL-GAME AVG LOSS</small></div>
+                <div><b>{performanceAnalytics.criticalMoves}</b><small>MISTAKES + BLUNDERS</small></div>
+                <div><b>{performanceAnalytics.trend.toUpperCase()}</b><small>RECENT TREND</small></div>
+              </div>
+              <p className="confidence-note">Sample: {performanceAnalytics.sampleLabel}. Trend compares up to five recent games against the preceding five; a trend is withheld until both windows contain rated moves.</p>
             </div>
             <div className="adaptive-coach-panel">
               <div className="opponent-subtitle">ADAPTIVE COACH · COMBINED TRAINING ROADMAP</div>
