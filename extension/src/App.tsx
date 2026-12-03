@@ -1408,7 +1408,13 @@ export default function App({ compact = false }: { compact?: boolean }) {
                   disabled={!preferenceSyncAvailable}
                   onChange={(event) => {
                     const enabled = event.target.checked;
-                    void setPreferenceSyncEnabled(enabled).then(() => {
+                    void setPreferenceSyncEnabled(enabled).then(async () => {
+                      if (enabled) {
+                        const synced = await loadUserPreferences();
+                        setDepth(synced.depth);
+                        setMultiPv(synced.multiPv);
+                        setExplanationLanguage(synced.explanationLanguage);
+                      }
                       setPreferenceSyncEnabledState(enabled);
                       setProfileBackupMessage(enabled ? "Browser sync enabled for small preferences only." : "Browser sync disabled. Local data remains on this device.");
                     }).catch((error) => setProfileBackupMessage(error instanceof Error ? error.message : "Could not update browser sync."));
