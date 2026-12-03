@@ -20,6 +20,10 @@ The repository now includes a Chromium MV3 extension with a React/TypeScript pop
 
 The release pipeline now includes a Chromium-based end-to-end smoke suite for the unpacked Manifest V3 extension. It launches the built extension in an isolated persistent browser context, verifies the service worker and both extension entry points, checks that the interactive chessboard renders all 64 squares, and plays a legal opening move in each surface. This is a browser smoke/regression layer; it does not replace broad manual usability testing or validate every analysis workflow.
 
+## Phase 29 — Advanced chess workflow validation
+
+The CI browser suite now exercises end-to-end study recovery after reload, PGN import, FEN import, and a real local Stockfish WASM analysis request. The workflow produces a JSON test summary and a full-page screenshot as downloadable CI evidence. These checks validate core happy paths; they do not imply exhaustive chess-rule, engine-strength, or every-position correctness certification.
+
 ## Product vision
 
 CHESSMIND AI combines conventional chess-engine analysis with transparent, evidence-based analysis of observable playing patterns. It is designed to help players study positions, explore variations, review completed games, and understand strategic decisions.
