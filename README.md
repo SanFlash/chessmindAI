@@ -24,6 +24,10 @@ The release pipeline now includes a Chromium-based end-to-end smoke suite for th
 
 The CI browser suite now exercises end-to-end study recovery after reload, PGN import, FEN import, and a real local Stockfish WASM analysis request. The workflow produces a JSON test summary and a full-page screenshot as downloadable CI evidence. These checks validate core happy paths; they do not imply exhaustive chess-rule, engine-strength, or every-position correctness certification.
 
+## Phase 32 — Game review intelligence dashboard
+
+Full-game review now produces an aggregate report alongside per-move grades. The dashboard summarizes rated moves, average centipawn loss, a clearly labelled heuristic quality score, critical moments, and separate White/Black performance. It also identifies the three largest centipawn-loss moments to focus post-game study. The quality score is an explicitly documented heuristic derived from average centipawn loss; it is not an official FIDE accuracy metric, Elo estimate, or engine vendor accuracy percentage. Tests cover aggregation, side comparison, critical-moment counts, top-loss ordering, and games with no rated positions.
+
 ## Phase 31 — Stockfish lifecycle reliability
 
 The Stockfish worker factory is injectable, allowing deterministic lifecycle tests without launching the real WASM engine. UCI handshake waiters are now registered before their commands are sent, eliminating a response-order race during initialization and readiness checks. New unit tests cover the UCI handshake, telemetry delivery, best-move completion, sequential analysis reuse, and worker termination on disposal. These tests complement the browser-level engine workflow and do not replace real-browser validation.
