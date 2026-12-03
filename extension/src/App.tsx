@@ -21,6 +21,7 @@ import { buildVariationLines } from "./services/variation-explorer";
 import { explainPrincipalVariation, type ExplanationLanguage } from "./services/chess-explanations";
 import { parsePgnCorpus, predictObservedResponses, evaluateObservedResponseModel, type OpponentGame, type OpponentReport, type ResponsePrediction, type ResponseBacktest } from "./services/opponent-intelligence";
 import { buildTrainingPlan, type TrainingPerspective, type TrainingReviewRecord, type TrainingReviewMove, type TrainingExercise } from "./services/training-intelligence";
+import { buildAdaptiveCoachReport } from "./services/adaptive-coach";
 import { buildOpeningInsights, type OpeningLine } from "./services/opening-intelligence";
 import { reviewOpeningMove, type OpeningMoveEngineReview } from "./services/opening-preparation";
 import { buildOpeningPerformanceReport, type OpeningReviewRecord } from "./services/opening-performance";
@@ -241,6 +242,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
     return detectTactics(game.fen(), lastMove?.before);
   }, [game, revision]);
   const trainingPlan = useMemo(() => buildTrainingPlan(trainingReviews, trainingPerspective), [trainingReviews, trainingPerspective]);
+  const adaptiveCoachReport = useMemo(() => buildAdaptiveCoachReport(trainingReviews), [trainingReviews]);
   const strategicLearningReport = useMemo(() => buildStrategicLearningReport(strategicDecisions), [strategicDecisions]);
   const strategicExercises = useMemo(() => buildStrategicExercises(strategicDecisions), [strategicDecisions]);
   const activeStrategicExercise: StrategicTrainingExercise | undefined = strategicExercises.length ? strategicExercises[strategicTrainingIndex % strategicExercises.length] : undefined;
@@ -1057,6 +1059,30 @@ export default function App({ compact = false }: { compact?: boolean }) {
               <div><b>{trainingPlan.averageCentipawnLoss === null ? "—" : trainingPlan.averageCentipawnLoss + " cp"}</b><small>AVERAGE LOSS</small></div>
               <div><b>{trainingPlan.grades.blunder}</b><small>BLUNDERS</small></div>
               <div><b>{trainingPlan.grades.mistake}</b><small>MISTAKES</small></div>
+            </div>
+            <div className="adaptive-coach-panel">
+              <div className="opponent-subtitle">ADAPTIVE COACH · COMBINED TRAINING ROADMAP</div>
+              <div className="training-metrics">
+                <div><b>{adaptiveCoachReport.sampleConfidence.toUpperCase()}</b><small>DATA CONFIDENCE</small></div>
+                <div><b>{adaptiveCoachReport.currentAverageLoss ?? "—"} cp</b><small>RECENT AVG LOSS</small></div>
+                <div><b>{adaptiveCoachReport.trend.toUpperCase()}</b><small>RECENT TREND</small></div>
+                <div><b>{adaptiveCoachReport.recommendedMinutes} min</b><small>NEXT SESSION</small></div>
+              </div>
+              <div className="training-recommendation">
+                <div><b>Recommended focus: {adaptiveCoachReport.nextFocus.replaceAll("-", " ")}</b><span className="training-priority priority-medium">ADAPTIVE</span></div>
+                <p>{adaptiveCoachReport.focusReason}</p>
+                <small>{adaptiveCoachReport.gamesReviewed} game(s) · {adaptiveCoachReport.movesReviewed} moves · recent vs previous three-review window</small>
+              </div>
+              <div className="training-schedule-summary">
+                <span><b>{adaptiveCoachReport.gradeRates.blunderPct}%</b> Blunder rate</span>
+                <span><b>{adaptiveCoachReport.gradeRates.mistakePct}%</b> Mistake rate</span>
+                <span><b>{adaptiveCoachReport.gradeRates.inaccuracyPct}%</b> Inaccuracy rate</span>
+              </div>
+              {adaptiveCoachReport.weaknesses.map((weakness) => <div className="training-recommendation" key={weakness.phase}>
+                <div><b>{weakness.phase.toUpperCase()} weakness</b><span className={`training-priority ${weakness.evidence === "recurring" ? "priority-high" : "priority-medium"}`}>{weakness.evidence.toUpperCase()}</span></div>
+                <p>{weakness.criticalMoves} critical move(s) across {weakness.affectedGames} distinct reviewed game(s).</p>
+              </div>)}
+              <p className="confidence-note">Opening/middlegame/endgame labels use move-number bands as a training proxy, not board-state phase detection. Trend comparisons require enough rated moves in both windows; no rating or win-probability claims are inferred.</p>
             </div>
             <div className="training-schedule-panel">
               <div className="opponent-subtitle">SPACED-REPETITION REVISION QUEUE</div>
