@@ -18,7 +18,7 @@ if (pkg) {
   if (!/^\d+\.\d+\.\d+/.test(pkg.version ?? "")) failures.push("package.json version must be semantic-version shaped");
 }
 const readme = await readFile(resolve(root, "README.md"), "utf8").catch(() => "");
-for (const heading of ["Installation", "Testing", "Limitations"]) {
+for (const heading of ["Local setup", "Testing strategy", "Privacy and security"]) {
   if (!new RegExp(`^#{1,3}\\s+.*${heading}.*$`, "im").test(readme)) failures.push(`README should include a ${heading} section`);
 }
 if (failures.length) {
