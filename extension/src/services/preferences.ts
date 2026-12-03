@@ -18,7 +18,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   updatedAt: new Date(0).toISOString()
 };
 
-function syncArea(): chrome.storage.SyncStorageArea | null {
+function syncArea(): chrome.storage.StorageArea | null {
   if (typeof chrome !== "undefined" && chrome.storage?.sync) return chrome.storage.sync;
   return null;
 }
