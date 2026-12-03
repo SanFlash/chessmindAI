@@ -319,10 +319,19 @@ This is not a full legal-move puzzle: candidates are limited to those previously
 Limitations: commentary is deterministic and based only on stored review evidence; trend comparisons are descriptive and sample-size dependent. Profile backup utilities are schema-validated building blocks; automatic cloud synchronization, account identity, conflict resolution and remote storage remain out of scope until a real backend and consent model are configured. The release audit checks project metadata and documentation but is not a security certification or substitute for store-policy review.
 
 
-## Browser compatibility and release packaging
+## Local database, offline operation and browser-native sync
 
-The CI pipeline validates the installable Manifest V3 extension in Chromium, and separately runs the popup and side-panel web runtime in both Chromium and Firefox. The Firefox job validates the React application and browser-native fallback storage path; it does **not** claim that the Chromium-specific extension APIs (including the side panel API) are packaged as a Firefox add-on.
+CHESSMIND AI is local-first and does not require a hosted database, paid plan, API key, account service or separately configured backend.
+
+- **Primary database:** IndexedDB (`chessmind-local`, object store `records`) stores analysis, imported opponent PGNs, training reviews, coach progress, opening practice, strategic decisions and user preferences.
+- **Legacy migration:** on first database access, the app copies existing allowlisted records from the previous `chrome.storage.local` or `localStorage` implementation into IndexedDB. Existing IndexedDB values win; legacy data is not deleted. Migration writes a version marker only after the IndexedDB transaction completes.
+- **Fallback:** if IndexedDB is unavailable, the persistence adapter falls back to `chrome.storage.local` or `localStorage` as appropriate.
+- **Persistence protection:** the app requests browser persistent-storage protection when supported. The browser may deny the request; users should still export backups regularly.
+- **Browser sync:** an explicit opt-in syncs only the small preferences object (analysis depth, variation count and explanation language) through the browser's built-in `chrome.storage.sync`. It does not sync PGNs, games, analysis history or training records. Browser sync is limited to approximately 100 KiB total and 8 KiB per item, and depends on the user's browser account sync being enabled. If unavailable, use JSON backup/restore to move data.
+- **Offline:** local board work, saved data, coaching, review and Stockfish analysis do not require a CHESSMIND hosted service. Syzygy tablebase probing is an optional network lookup and is unavailable offline.
+
+The CI pipeline validates the installable Manifest V3 extension in Chromium, and separately runs the popup and side-panel web runtime in both Chromium and Firefox. The Firefox job validates the React application and IndexedDB migration path; it does **not** claim that the Chromium-specific extension APIs (including the side panel API) are packaged as a Firefox add-on.
 
 A successful CI run creates `chessmind-ai-extension.zip` from the production `dist/` directory and uploads it alongside the unpacked build. Download the ZIP from the workflow's `chessmind-ai-extension` artifact, extract it, and load the extracted folder as an unpacked extension in a Chromium-based browser.
 
-Profile backup and restore are available in the app's Profile Backup panel. Backups contain only allowlisted local application keys, are versioned JSON files, and are never sent to a server. Restoring overwrites matching local data sections after an explicit confirmation. Export a fresh backup before restoring older data.
+Profile backup and restore are available in the app's Profile Backup panel. Backups contain only allowlisted local application keys, including preferences, are versioned JSON files, and are never sent to a server. Restoring overwrites matching local data sections after an explicit confirmation. Export a fresh backup before restoring older data.
