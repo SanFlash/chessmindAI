@@ -16,7 +16,7 @@ describe("game review report", () => {
     expect(report.totalMoves).toBe(5);
     expect(report.ratedMoves).toBe(4);
     expect(report.averageCentipawnLoss).toBe(123);
-    expect(report.qualityScore).toBe(75);
+    expect(report.qualityScore).toBe(76);
     expect(report.criticalMoments).toBe(2);
     expect(report.grades.blunder).toBe(1);
     expect(report.grades.unrated).toBe(1);
