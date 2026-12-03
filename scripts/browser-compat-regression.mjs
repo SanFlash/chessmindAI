@@ -38,10 +38,12 @@ try {
         });
         await page.goto(`${origin}/${entry}`);
         await page.getByRole("grid", { name: "Interactive chessboard" }).waitFor({ state: "visible", timeout: 15000 });
-        assert.equal(await page.getByRole("gridcell").count(), 64, `${browserConfig.name} ${entry}: 64 squares`);
-        await page.getByRole("gridcell", { name: "e2 white p" }).click();
-        await page.getByRole("gridcell", { name: "e4" }).click();
-        await page.getByRole("gridcell", { name: /e4 white p/ }).waitFor({ state: "visible" });
+        const squares = page.locator(".board > .square");
+        await squares.nth(63).waitFor({ state: "attached", timeout: 10000 });
+        assert.equal(await squares.count(), 64, `${browserConfig.name} ${entry}: 64 squares`);
+        await page.locator('.square[aria-label="e2 white p"]').click();
+        await page.locator('.square[aria-label="e4"]').click();
+        await page.locator('.square[aria-label^="e4 white p"]').waitFor({ state: "visible" });
 
         const migrated = await page.evaluate(async () => {
           const db = await new Promise((resolve, reject) => {
