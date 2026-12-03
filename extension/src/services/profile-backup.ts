@@ -8,7 +8,8 @@ export const PROFILE_STORAGE_KEYS = [
   "chessmind.opening-reviews.v1",
   "chessmind.training-schedule.v1",
   "chessmind.strategic-decisions.v1",
-  "chessmind.strategic-training-progress.v1"
+  "chessmind.strategic-training-progress.v1",
+  "chessmind.preferences.v1"
 ] as const;
 
 export interface ProfileBackup {
