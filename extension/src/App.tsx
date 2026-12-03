@@ -7,6 +7,7 @@ import { StockfishEngine } from "./services/stockfish";
 import type { UciInfo, UciScore } from "./services/uci";
 import { formatWhiteScore, scoreFromWhitePerspective } from "./services/evaluation";
 import { classifyMove, type MoveReview } from "./services/game-review";
+import { buildGameReviewReport } from "./services/game-review-report";
 import { detectTactics } from "./services/tactical-analysis";
 import { analyzeEndgame } from "./services/endgame-intelligence";
 import { analyzeStrategicPosition } from "./services/strategic-intelligence";
@@ -247,6 +248,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const trainingSchedule = useMemo(() => buildTrainingSchedule(trainingPlan.exercises, trainingScheduleProgress), [trainingPlan.exercises, trainingScheduleProgress]);
   const openingInsights = useMemo(() => buildOpeningInsights(opponentGames, selectedOpponent), [opponentGames, selectedOpponent]);
   const openingPerformance = useMemo(() => buildOpeningPerformanceReport(openingReviewHistory, selectedOpponent), [openingReviewHistory, selectedOpponent]);
+  const gameReviewReport = useMemo(() => buildGameReviewReport(reviewRows), [reviewRows]);
   const movePairs = useMemo(() => {
     const pairs: string[][] = [];
     for (let i = 0; i < history.length; i += 2) pairs.push([history[i], history[i + 1] ?? ""]);
@@ -1016,11 +1018,21 @@ export default function App({ compact = false }: { compact?: boolean }) {
               <button className="small-action" onClick={reviewState === "running" ? cancelGameReview : reviewGame} disabled={engineState === "analyzing" || engineState === "loading" || (history.length === 0 && reviewState !== "running")}>{reviewState === "running" ? "Cancel review" : "Review complete game"}</button>
               {reviewState === "running" && <span className="review-progress">{reviewProgress}%</span>}
             </div>
-            {reviewRows.length > 0 && <div className="review-summary">
-              <span><b>{reviewRows.filter((row) => row.grade === "blunder").length}</b> Blunders</span>
-              <span><b>{reviewRows.filter((row) => row.grade === "mistake").length}</b> Mistakes</span>
-              <span><b>{reviewRows.filter((row) => row.grade === "inaccuracy").length}</b> Inaccuracies</span>
-            </div>}
+            {reviewRows.length > 0 && <>
+              <div className="review-summary">
+                <span><b>{gameReviewReport.qualityScore === null ? "—" : gameReviewReport.qualityScore + "/100"}</b> Heuristic quality</span>
+                <span><b>{gameReviewReport.averageCentipawnLoss ?? "—"} cp</b> Average loss</span>
+                <span><b>{gameReviewReport.criticalMoments}</b> Critical moments</span>
+                <span><b>{gameReviewReport.totalMoves}</b> Moves reviewed</span>
+              </div>
+              <div className="review-summary">
+                <span><b>{gameReviewReport.white.qualityScore ?? "—"}</b> White quality</span>
+                <span><b>{gameReviewReport.white.averageCentipawnLoss ?? "—"} cp</b> White avg loss</span>
+                <span><b>{gameReviewReport.black.qualityScore ?? "—"}</b> Black quality</span>
+                <span><b>{gameReviewReport.black.averageCentipawnLoss ?? "—"} cp</b> Black avg loss</span>
+              </div>
+              <p className="confidence-note">Quality is a transparent centipawn-loss heuristic, not a FIDE accuracy score or Elo estimate. Largest swing: {gameReviewReport.biggestLosses[0] ? gameReviewReport.biggestLosses[0].moveNumber + (gameReviewReport.biggestLosses[0].color === "w" ? "." : "…") + " " + gameReviewReport.biggestLosses[0].san + " (" + gameReviewReport.biggestLosses[0].centipawnLoss + " cp)" : "not available"}.</p>
+            </>}
             {reviewRows.length > 0 && <div className="review-list">
               {reviewRows.map((row) => <div className="review-row" key={row.ply}>
                 <span className="review-move">{row.moveNumber}{row.color === "w" ? "." : "…"} {row.san}</span>
