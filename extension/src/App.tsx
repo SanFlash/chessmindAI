@@ -10,6 +10,7 @@ import { classifyMove, type MoveReview } from "./services/game-review";
 import { buildGameReviewReport } from "./services/game-review-report";
 import { buildGameCommentary } from "./services/game-commentary";
 import { buildPerformanceAnalytics } from "./services/performance-analytics";
+import { createProfileBackup, parseProfileBackup, PROFILE_STORAGE_KEYS } from "./services/profile-backup";
 import { detectTactics } from "./services/tactical-analysis";
 import { analyzeEndgame } from "./services/endgame-intelligence";
 import { analyzeStrategicPosition } from "./services/strategic-intelligence";
@@ -60,6 +61,7 @@ export default function App({ compact = false }: { compact?: boolean }) {
   const [flipped, setFlipped] = useState(false);
   const [mode, setMode] = useState<Mode>("study");
   const [showImport, setShowImport] = useState(false);
+  const [profileBackupMessage, setProfileBackupMessage] = useState("");
   const [revision, setRevision] = useState(0);
   const [engineState, setEngineState] = useState<EngineState>("idle");
   const [engineLines, setEngineLines] = useState<Record<number, UciInfo>>({});
@@ -517,6 +519,54 @@ export default function App({ compact = false }: { compact?: boolean }) {
     setPuzzleStatus("idle");
     setPuzzleFeedback("Coach progress reset. Completed game reviews remain available.");
     setNotice("Coach progress reset");
+  };
+
+  const exportProfileBackup = async () => {
+    try {
+      let data: Record<string, unknown>;
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        data = await chrome.storage.local.get([...PROFILE_STORAGE_KEYS]);
+      } else {
+        data = {};
+        for (const key of PROFILE_STORAGE_KEYS) {
+          const raw = localStorage.getItem(key);
+          if (raw !== null) {
+            try { data[key] = JSON.parse(raw); }
+            catch { data[key] = raw; }
+          }
+        }
+      }
+      const backup = createProfileBackup(data);
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `chessmind-profile-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setProfileBackupMessage(`Backup exported with ${Object.keys(backup.data).length} data section(s).`);
+    } catch (error) {
+      setProfileBackupMessage(error instanceof Error ? error.message : "Profile backup export failed.");
+    }
+  };
+
+  const importProfileBackup = async (file?: File) => {
+    if (!file) return;
+    try {
+      if (file.size > 10 * 1024 * 1024) throw new Error("Backup exceeds the 10 MB safety limit.");
+      const parsed = parseProfileBackup(JSON.parse(await file.text()));
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        await chrome.storage.local.set(parsed.data);
+      } else {
+        for (const [key, value] of Object.entries(parsed.data)) {
+          localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
+        }
+      }
+      setProfileBackupMessage(`Backup restored: ${Object.keys(parsed.data).length} data section(s). Reload the extension to refresh all panels.`);
+      setNotice("Profile backup restored");
+    } catch (error) {
+      setProfileBackupMessage(error instanceof Error ? error.message : "Profile backup could not be restored.");
+    }
   };
 
   const exportPgn = () => {
@@ -1310,6 +1360,16 @@ export default function App({ compact = false }: { compact?: boolean }) {
               <div className="tactical-squares">Piece {finding.attacker} → {finding.targets.join(", ")}</div>
               <p>{finding.explanation}</p>
             </div>)}</div> : <div className="empty-state"><Activity size={19}/><b>No tactical candidates detected</b><span>Try a different position or make another move.</span></div>}
+          </section>
+          <section className="panel import-panel">
+            <div className="panel-title"><span>PROFILE BACKUP</span><span className="tag muted-tag">LOCAL DATA</span></div>
+            <p className="muted">Export your locally stored reviews, training progress, opening practice and analysis data. Restore a CHESSMIND AI JSON backup on this browser.</p>
+            <div className="review-actions">
+              <button className="small-action" onClick={() => { void exportProfileBackup(); }}><Download size={14}/> Export profile</button>
+              <label className="small-action file-action"><Upload size={14}/> Restore backup<input type="file" accept=".json,application/json" onChange={(event) => { void importProfileBackup(event.target.files?.[0]); event.currentTarget.value = ""; }}/></label>
+            </div>
+            {profileBackupMessage && <p className="confidence-note" role="status">{profileBackupMessage}</p>}
+            <p className="confidence-note">Restore overwrites matching local data sections. Export a backup first. No data is uploaded to a server.</p>
           </section>
           <section className="panel import-panel">
             <div className="panel-title"><span>POSITION TOOLS</span><button className="text-button" onClick={() => setShowImport((value) => !value)}><Upload size={14}/> Import</button></div>
